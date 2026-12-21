@@ -30,6 +30,7 @@ uv run python scripts/check.py            # ★ 검증: format + lint + test. �
 uv run python scripts/check.py --fix      # 포맷·자동 수정 후 검증
 uv run pytest tests/test_api.py -q        # 일부 테스트만
 uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
+uv run python scripts/serve.py            # 시연 서버 (점검 + 앱 PC 주소, docs/deploy.md)
 ```
 
 ## 구조
