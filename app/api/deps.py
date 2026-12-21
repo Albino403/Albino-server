@@ -1,9 +1,11 @@
+import ipaddress
 from typing import Annotated
 
 from fastapi import Depends, Request
 from starlette.requests import HTTPConnection
 
 from app.core.config import Settings, get_settings
+from app.core.errors import AppError
 from app.services.cache import TranslationCache
 from app.services.ocr import OcrEngine
 from app.services.rate_limit import RateLimiter
@@ -45,6 +47,29 @@ def enforce_rate_limit(request: Request) -> None:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def is_local(host: str | None) -> bool:
+    """이 PC(루프백)에서 온 요청인지."""
+    try:
+        ip = ipaddress.ip_address(host or "")
+    except ValueError:
+        return host == "localhost"
+    mapped = getattr(ip, "ipv4_mapped", None)  # ::ffff:127.0.0.1
+    return ip.is_loopback or (mapped is not None and mapped.is_loopback)
+
+
+def require_overlay_access(request: Request, settings: SettingsDep) -> None:
+    """자막 페이지·이벤트는 기본으로 이 PC 에서만 연다 (#51). OVERLAY_ALLOW_REMOTE=true 면 허용."""
+    if settings.overlay_allow_remote or is_local(request.client.host if request.client else None):
+        return
+    raise AppError(
+        403,
+        "FORBIDDEN",
+        "subtitle pages are only available on this PC (set OVERLAY_ALLOW_REMOTE=true to allow)",
+    )
+
+
 SessionDep = Annotated[SessionStore, Depends(get_session_store)]
 OcrDep = Annotated[OcrEngine, Depends(get_ocr_engine)]
 TranslatorDep = Annotated[Translator, Depends(get_translator)]

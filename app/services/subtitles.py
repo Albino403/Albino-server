@@ -10,9 +10,10 @@
 import asyncio
 import contextlib
 import itertools
+import json
 import time
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
@@ -20,6 +21,8 @@ Kind = Literal["screen", "speech"]
 
 # 페이지 하나가 받지 못하고 쌓인 자막이 이만큼 넘으면 오래된 것부터 버린다
 QUEUE_SIZE = 50
+# 자막이 없어도 이 간격으로 주석 줄을 보내 연결이 끊기지 않게 한다
+KEEPALIVE_SECONDS = 15.0
 
 
 @dataclass(frozen=True)
@@ -103,3 +106,26 @@ class SubtitleHub:
 
     def __len__(self) -> int:
         return len(self._channels)
+
+
+def sse_message(subtitle: Subtitle) -> str:
+    data = json.dumps(subtitle.to_json(), ensure_ascii=False)
+    return f"event: subtitle\nid: {subtitle.id}\ndata: {data}\n\n"
+
+
+async def subtitle_events(
+    hub: SubtitleHub, session_id: str, keepalive: float = KEEPALIVE_SECONDS
+) -> AsyncIterator[str]:
+    """Server-Sent Events 본문. 연결한 뒤에 나온 새 자막만 보낸다 (지난 자막은 다시 띄우지 않는다).
+
+    페이지가 연결을 끊으면 StreamingResponse 가 이 생성기를 취소하고, with 블록이 구독을 정리한다.
+    """
+    with hub.listen(session_id) as queue:
+        yield ": connected\n\n"  # 헤더를 바로 보내 페이지가 연결됐음을 알게 한다
+        while True:
+            try:
+                subtitle = await asyncio.wait_for(queue.get(), keepalive)
+            except TimeoutError:
+                yield ": ping\n\n"
+                continue
+            yield sse_message(subtitle)

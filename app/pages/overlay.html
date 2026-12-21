@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albino 자막</title>
+<style>
+  /* 투명 배경: OBS 브라우저 소스에 그대로 올린다 */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 4vh 4vw;
+    box-sizing: border-box;
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  body.top { justify-content: flex-start; }
+  #subtitles { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
+  .line {
+    max-width: 92vw;
+    padding: 0.15em 0.5em;
+    border-radius: 0.2em;
+    text-align: center;
+    line-height: 1.35;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    /* 배경 없이도 읽히게 외곽선 */
+    text-shadow: 0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000;
+    transition: opacity 0.4s;
+  }
+  body.bg .line { background: rgba(0, 0, 0, 0.55); }
+  .line.fade { opacity: 0; }
+  .original { display: block; font-size: 0.55em; opacity: 0.85; }
+</style>
+</head>
+<body>
+<div id="subtitles" aria-live="polite"></div>
+<script>
+(() => {
+  "use strict";
+  const API_PREFIX = __API_PREFIX__;
+  const params = new URLSearchParams(location.search);
+
+  function num(name, fallback, min, max) {
+    const value = Number(params.get(name));
+    if (!params.has(name) || !Number.isFinite(value)) return fallback;
+    return Math.min(max, Math.max(min, value));
+  }
+
+  const size = num("size", 40, 12, 120);
+  const duration = num("duration", 6, 1, 60) * 1000;
+  const maxLines = Math.round(num("lines", 2, 1, 10));
+  const showOriginal = params.get("original") === "1";
+  const kind = params.get("kind"); // screen | speech | 없으면 모두
+  const colorParam = params.get("color");
+  const color = colorParam && CSS.supports("color", colorParam) ? colorParam : "#ffffff";
+
+  document.body.classList.toggle("top", params.get("pos") === "top");
+  document.body.classList.toggle("bg", params.get("bg") !== "0");
+  const box = document.getElementById("subtitles");
+  box.style.fontSize = size + "px";
+  box.style.color = color;
+
+  function show(subtitle) {
+    if (kind && subtitle.kind !== kind) return;
+    const line = document.createElement("div");
+    line.className = "line";
+    // 번역이 없으면 원문을 보여 준다. 글자는 textContent 로만 넣는다 (HTML 해석 안 함)
+    line.textContent = subtitle.translated || subtitle.text;
+    if (showOriginal && subtitle.translated) {
+      const original = document.createElement("span");
+      original.className = "original";
+      original.textContent = subtitle.text;
+      line.appendChild(original);
+    }
+    box.appendChild(line);
+    while (box.children.length > maxLines) box.firstElementChild.remove();
+    setTimeout(() => {
+      line.classList.add("fade");
+      setTimeout(() => line.remove(), 400);
+    }, duration);
+  }
+
+  const sessionId = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+  const url = API_PREFIX + "/subtitles/" + encodeURIComponent(sessionId) + "/events";
+  // EventSource 는 끊기면 스스로 다시 연결한다
+  const events = new EventSource(url);
+  events.addEventListener("subtitle", (event) => {
+    try {
+      show(JSON.parse(event.data));
+    } catch (err) {
+      console.error("bad subtitle", err);
+    }
+  });
+  events.onerror = () => console.warn("subtitle stream disconnected, retrying");
+})();
+</script>
+</body>
+</html>

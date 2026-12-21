@@ -8,6 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.formparsers import MultiPartParser
 
+from app.api import overlay
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import error_body, register_exception_handlers
@@ -101,6 +102,8 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     app.include_router(api_router, prefix=settings.api_prefix)
+    # 자막 화면은 사람이 주소창에 치는 주소라 /api/v1 밖에 둔다
+    app.include_router(overlay.router)
     return app
 
 
