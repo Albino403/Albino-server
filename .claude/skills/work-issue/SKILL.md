@@ -42,6 +42,13 @@ git switch -c feat/$ARGUMENTS-<짧은-영문-설명>
 - 새 동작마다 테스트를 추가한다 (정상 + 오류 케이스). 외부 API 는 가짜로 대체한다.
 - API 응답 형식이 노션 API 명세서와 달라지면 반드시 PR 에 적는다.
 - 설정을 추가하면 `core/config.py` 와 `.env.example` 를 같이 고친다. README 의 표·구조도 맞춘다.
+- **작업 단위가 하나 끝날 때마다 바로 커밋한다** (AGENTS.md "커밋 규칙"). 마지막에 한 번에 몰아서 커밋하지 않는다.
+  보통 순서: 의존성·설정 → 핵심 구현(모듈별) → 테스트 → 연결(라우터·팩토리) → 문서.
+
+```bash
+git add <이번 단위의 파일들>
+git commit -m "<타입>: <무엇을 했는지> (#$ARGUMENTS)"
+```
 
 ## 4. 검증
 
@@ -54,9 +61,10 @@ uv run python scripts/check.py
 
 ## 5. 커밋·PR
 
+검증 중에 고친 것도 별도 커밋으로 남긴다 (`fix: ...`, `test: ...`). 커밋 목록을 확인한다:
+
 ```bash
-git add -A
-git commit -m "<이슈 제목 요약> (#$ARGUMENTS)" -m "<변경 요약>"
+git log --oneline main..HEAD   # 작업 단위별로 여러 개여야 한다. 하나뿐이면 나눌 수 있는지 다시 본다
 git push -u origin HEAD
 gh pr create --base main --title "<이슈 제목>" --label <이슈 라벨> --body "<본문>"
 ```
@@ -90,4 +98,4 @@ gh pr checks <PR번호> --watch
 ## 6. 보고
 
 PR 링크, CI 결과, 이슈 체크리스트 중 완료/미완료 항목, 사용자가 결정해야 할 것을 짧게 알린다.
-PR 머지는 하지 않는다.
+PR 머지는 하지 않는다. (사람이 머지할 때는 merge commit 으로 커밋을 보존한다)
