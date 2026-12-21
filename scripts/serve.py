@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    print()
+    print(flush=True)  # 로그 파일로 보낼 때도 점검 결과가 먼저 남게
     uvicorn.run("app.main:app", host=args.host, port=args.port, workers=1, log_level="info")
     return 0
 
