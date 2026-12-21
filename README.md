@@ -49,7 +49,7 @@ sequenceDiagram
 | 문자·좌표 인식 | 캡처 이미지에서 영어 문장, 신뢰도, 위치(bbox) 추출 | ✅ PaddleOCR 연동 ([#1](https://github.com/Albino403/Albino-server/issues/1)) |
 | 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
 | 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | 🚧 번역기 선정 중 ([#3](https://github.com/Albino403/Albino-server/issues/3), [#4](https://github.com/Albino403/Albino-server/issues/4)) |
-| 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 | 📋 [#5](https://github.com/Albino403/Albino-server/issues/5) |
+| 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 (`sessionId` 필요, 10분 미사용 시 세션 삭제) | ✅ [#5](https://github.com/Albino403/Albino-server/issues/5) |
 | Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기 | 📋 P1 |
 | 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
@@ -89,7 +89,7 @@ Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전
 | POST | `/ocr` | 이미지 → 문장, 신뢰도, bbox |
 | POST | `/translations` | 문장 묶음 번역 |
 | POST | `/screen-translations` | OCR + 번역을 한 번에 |
-| DELETE | `/sessions/{sessionId}` | 번역 세션 종료 |
+| DELETE | `/sessions/{sessionId}` | 번역 세션 종료 (직전 프레임 기록 삭제) |
 
 <details>
 <summary>응답 예시 — <code>POST /screen-translations</code></summary>
@@ -135,6 +135,8 @@ app/
   api/v1/        엔드포인트
   services/ocr/  OCR 엔진 (PaddleOCR, Mock)
   services/translation/  번역기 (DeepL·OpenAI 예정, Mock) + 캐시
+  services/frame.py      프레임 처리 (중복 화면 건너뛰기, 바뀐 문장 표시)
+  services/session.py    세션별 직전 프레임 기록 (메모리, TTL)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
