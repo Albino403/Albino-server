@@ -11,7 +11,7 @@ from app.api.deps import is_local
 from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.services.subtitles import QUEUE_SIZE, SubtitleHub, sse_message, subtitle_events
-from tests.test_audio_stream import START, receive_until_final, send_audio, silence, tone
+from tests.audio import START, receive_until_final, send_audio, silence, tone
 
 LOCAL = ("127.0.0.1", 50000)
 REMOTE = ("192.168.0.20", 50000)

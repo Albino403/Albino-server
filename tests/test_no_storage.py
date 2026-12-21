@@ -8,9 +8,7 @@
 
 import io
 import logging
-import math
 import os
-import struct
 import sys
 import tempfile
 from dataclasses import fields, is_dataclass
@@ -19,6 +17,7 @@ import pytest
 from PIL import Image
 
 from app.services.session import SessionStore
+from tests.audio import silence, tone
 
 API = "/api/v1"
 SECRET_TEXT = "Secret quest line 7391"
@@ -133,12 +132,9 @@ def test_no_file_written_during_requests(client, no_writes):
 
 
 def test_no_file_written_during_audio_stream(client, no_writes):
-    tone = b"".join(
-        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 16000))) for i in range(8000)
-    )
     with client.websocket_connect(f"{API}/audio-stream") as ws:
         ws.send_json({"type": "start", "targetLanguage": "ko"})
-        ws.send_bytes(tone + b"\x00\x00" * 16000)
+        ws.send_bytes(tone(500) + silence(1000))
         while ws.receive_json()["type"] != "final":
             pass
     assert no_writes == []

@@ -1,7 +1,5 @@
 """음성 인식 엔진·Segmenter (#15, STT-02~04). 모델 내려받기·외부 호출 없음."""
 
-import math
-import struct
 import sys
 
 import pytest
@@ -12,19 +10,7 @@ from app.services.stt import create_speech_recognizer
 from app.services.stt.base import UnavailableSpeechRecognizer
 from app.services.stt.mock import MockSpeechRecognizer
 from app.services.stt.segmenter import Final, Partial, Segmenter, rms
-
-RATE = 16000
-
-
-def silence(ms: int) -> bytes:
-    return b"\x00\x00" * (RATE * ms // 1000)
-
-
-def tone(ms: int, amp: int = 8000) -> bytes:
-    n = RATE * ms // 1000
-    return b"".join(
-        struct.pack("<h", int(amp * math.sin(2 * math.pi * 440 * i / RATE))) for i in range(n)
-    )
+from tests.audio import RATE, silence, tone
 
 
 def test_rms():
