@@ -88,6 +88,16 @@ def preflight(settings: Settings, env_exists: bool) -> list[tuple[str, str, str]
     return checks
 
 
+def overlay_hint(port: int, ip: str | None, allow_remote: bool) -> str:
+    """자막 웹 주소 안내 (#51). <세션ID> 는 앱이 /stream·/audio-stream 에 보내는 sessionId."""
+    lines = [
+        f"  자막:   http://localhost:{port}/overlay/<세션ID>  (OBS 브라우저 소스, docs/overlay.md)"
+    ]
+    if allow_remote and ip:
+        lines.append(f"          http://{ip}:{port}/overlay/<세션ID>  (OVERLAY_ALLOW_REMOTE=true)")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Albino 시연 서버 실행")
     ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 = 같은 네트워크의 다른 PC 도 접속")
@@ -117,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  앱 PC:  --host {args.host} 라서 다른 PC 에서는 접속할 수 없다")
     else:
         print("  앱 PC:  네트워크에 연결되어 있지 않다")
+    print(overlay_hint(args.port, ip, settings.overlay_allow_remote))
 
     if args.check:
         return 1 if failed else 0

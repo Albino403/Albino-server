@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     translation_cache_size: int = 5000
     # 마지막 요청 후 이 시간(초)이 지난 세션은 삭제 (NFR-07)
     session_ttl_seconds: int = 600
+    # 자막 웹 주소(/overlay/{sessionId}): false 면 이 PC(localhost)에서만 열 수 있다 (#51).
+    # 방송 프로그램이 다른 PC 에 있으면 true (같은 네트워크에서 주소를 알면 볼 수 있음)
+    overlay_allow_remote: bool = False
 
     # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
     rate_limit_per_minute: int = 120

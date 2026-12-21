@@ -10,6 +10,7 @@ from app.services.frame import recognize_frame
 from app.services.language import UNKNOWN
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore, SessionTerms
+from app.services.subtitles import SubtitleHub
 from app.services.translation import Translator
 from app.services.translation.service import (
     AUTO,
@@ -26,6 +27,7 @@ class ScreenServices:
     translator: Translator
     cache: TranslationCache
     sessions: SessionStore
+    subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
 
 
 async def translate_screen(
@@ -75,6 +77,11 @@ async def translate_screen(
             frame.previous_texts,
             memory,
         )
+    if session_id and svc.subtitles is not None:
+        # 새로 나타난 문장만 자막 페이지로 (skipped 프레임은 changed 가 모두 False)
+        for b, r in zip(blocks, results, strict=True):
+            if b.changed and r.text:
+                svc.subtitles.publish(session_id, "screen", b.text, r.text)
     return ScreenTranslationResponse(
         frame_id=frame_id,
         skipped=frame.skipped,

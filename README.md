@@ -59,6 +59,7 @@ sequenceDiagram
 | 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
 | 기울어진·뒤집힌 글자 | 간판처럼 기운 글자, 세로·거꾸로 된 글자도 인식하고 기운 상자(`polygon`)와 각도(`angle`)를 반환 | ✅ [#17](https://github.com/Albino403/Albino-server/issues/17) |
 | 실시간 음성 자막 | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기 | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
+| 자막 웹 주소 | `/overlay/<sessionId>` 를 OBS 브라우저 소스로 올리면 화면 새 문장·음성 자막 번역이 실시간으로 뜸 (기본은 이 PC 에서만) | ✅ [#51](https://github.com/Albino403/Albino-server/issues/51) ([docs/overlay.md](docs/overlay.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
 
@@ -99,6 +100,8 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | POST | `/screen-translations` | OCR + 번역을 한 번에 |
 | DELETE | `/sessions/{sessionId}` | 번역 세션 종료 (직전 프레임 기록 삭제) |
 | WS | `/stream` | 실시간 화면 번역: `start` → (`frame` + 이미지 바이너리)… → `stop`, 결과는 screen-translations 와 같은 본문 |
+| GET | `/subtitles/{sessionId}/events` | 자막 웹 주소용 실시간 자막 (Server-Sent Events, 기본은 이 PC 에서만) |
+| GET | `/overlay/{sessionId}` | 자막 화면 HTML (`/api/v1` 밖, 옵션은 [docs/overlay.md](docs/overlay.md)) |
 | WS | `/audio-stream` | 실시간 음성 자막: `start` → 16kHz mono 16-bit PCM 바이너리… → `stop`, 서버는 `partial`(원문)·`final`(원문+번역, 시각) |
 
 <details>
@@ -132,6 +135,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | --- | --- | --- |
 | 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
 | 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
+| 403 | `FORBIDDEN` | 다른 PC 에서 자막 주소 접근 (`OVERLAY_ALLOW_REMOTE=false`) |
 | 413 | `PAYLOAD_TOO_LARGE` | 이미지 5MB 초과, 번역 문장 50개 또는 1,000자 초과 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | PNG·JPEG 가 아님 |
 | 422 | `IMAGE_DECODE_FAILED` | 이미지를 읽을 수 없음 |
@@ -178,6 +182,8 @@ app/
   services/language.py   원본 언어 판별 (문자 체계)
   services/stt/          음성 인식 (Whisper, Mock) + 문장 구간 나누기
   services/audio_stream.py  WebSocket 음성 자막
+  services/subtitles.py  자막 웹 주소용 자막 모음 (메모리) + SSE
+  api/overlay.py, pages/  자막 화면 /overlay/{sessionId}
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증

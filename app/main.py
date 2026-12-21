@@ -8,6 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.formparsers import MultiPartParser
 
+from app.api import overlay
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import error_body, register_exception_handlers
@@ -16,6 +17,7 @@ from app.services.ocr import create_ocr_engine
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
 from app.services.stt import create_speech_recognizer
+from app.services.subtitles import SubtitleHub
 from app.services.translation import create_translator
 
 logger = logging.getLogger("albino")
@@ -54,6 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
     app.state.session_store = SessionStore(settings.session_ttl_seconds)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.subtitle_hub = SubtitleHub(ttl_seconds=settings.session_ttl_seconds)
     logger.info(
         "started (mock_mode=%s, ocr=%s, translator=%s, stt=%s)",
         settings.mock_mode,
@@ -99,6 +102,8 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     app.include_router(api_router, prefix=settings.api_prefix)
+    # 자막 화면은 사람이 주소창에 치는 주소라 /api/v1 밖에 둔다
+    app.include_router(overlay.router)
     return app
 
 

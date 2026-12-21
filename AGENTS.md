@@ -37,8 +37,8 @@ uv run python scripts/serve.py            # 시연 서버 (점검 + 앱 PC 주�
 
 ```txt
 app/
-  main.py               앱 생성, lifespan 에서 OCR 엔진·음성 인식·번역기·캐시·세션 저장소를 app.state 에 생성
-  api/deps.py           의존성 주입 (SettingsDep, OcrDep, SttDep, TranslatorDep, CacheDep, SessionDep)
+  main.py               앱 생성, lifespan 에서 OCR 엔진·음성 인식·번역기·캐시·세션 저장소·자막 모음을 app.state 에 생성
+  api/deps.py           의존성 주입 (SettingsDep, OcrDep, SttDep, TranslatorDep, CacheDep, SessionDep, SubtitleDep)
   api/v1/*.py           엔드포인트 (prefix /api/v1)
   core/config.py        설정 (.env → Settings)
   core/errors.py        AppError + 공통 오류 응답
@@ -56,6 +56,8 @@ app/
   services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
   services/stt/         SpeechRecognizer 인터페이스 + 구현 (mock, whisper) + segmenter.py (말·무음 구간)
   services/audio_stream.py WS /audio-stream 처리 (partial 은 최신만, final 은 순서대로 번역)
+  services/subtitles.py SubtitleHub (세션별 새 자막 → 자막 페이지, 메모리) + SSE 본문
+  api/overlay.py        자막 화면 /overlay/{sessionId} (/api/v1 밖, HTML 은 app/pages/overlay.html)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록

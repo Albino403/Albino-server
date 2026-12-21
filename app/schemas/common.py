@@ -39,8 +39,12 @@ class ErrorResponse(CamelModel):
 
 
 # 상태 코드별 OpenAPI 설명. 코드 이름은 노션 API 명세서 오류 표 기준
+# 자막 주소에 쓰는 세션 ID: 영문·숫자·-·_·. 만 (UUID 권장)
+SESSION_ID_PATTERN = r"^[A-Za-z0-9._-]{1,128}$"
+
 _ERROR_DOCS = {
     400: "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+    403: "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
     413: "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
     415: "UNSUPPORTED_MEDIA_TYPE (PNG·JPEG 아님)",
     422: "IMAGE_DECODE_FAILED",

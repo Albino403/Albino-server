@@ -30,6 +30,7 @@ from app.services.cache import TranslationCache
 from app.services.session import SessionStore, SessionTerms
 from app.services.stt.base import SpeechRecognizer
 from app.services.stt.segmenter import Final, Partial, Segmenter
+from app.services.subtitles import SubtitleHub
 from app.services.translation import Translator
 from app.services.translation.service import (
     AUTO,
@@ -54,6 +55,7 @@ class AudioServices:
     translator: Translator
     cache: TranslationCache
     sessions: SessionStore
+    subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
 
 
 @dataclass
@@ -231,6 +233,8 @@ class AudioStreamHandler:
             # 번역이 실패해도 원문 자막은 보낸다 (앱은 원문만 표시)
             await self.send_error(exc, final.segment_id)
         self._history.append(text)
+        if cfg.session_id and self.svc.subtitles is not None:
+            self.svc.subtitles.publish(cfg.session_id, "speech", text, translated)
         await self.send(
             {
                 "type": "final",
