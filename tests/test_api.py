@@ -9,6 +9,7 @@ def test_health(client):
     assert body["mockMode"] is True
     assert body["ocr"] == {"ready": True, "engine": "mock"}
     assert body["translator"] == {"ready": True, "provider": "mock"}
+    assert body["stt"] == {"ready": True, "engine": "mock"}
 
 
 def test_ocr_mock(client, png_bytes):
@@ -108,3 +109,12 @@ def test_screen_translations_mock(client, png_bytes):
 
 def test_delete_session(client):
     assert client.delete(f"{API}/sessions/7d1e-unknown").status_code == 204
+
+
+def test_health_stt_unavailable_does_not_change_status(client):
+    from app.services.stt.base import UnavailableSpeechRecognizer
+
+    client.app.state.speech_recognizer = UnavailableSpeechRecognizer("whisper")
+    body = client.get(f"{API}/health").json()
+    assert body["status"] == "ok"
+    assert body["stt"] == {"ready": False, "engine": "whisper"}
