@@ -3,6 +3,7 @@
 sessionId 별로 직전 프레임 해시와 직전 OCR 문장을 기억해서
 - 같은 프레임이면 OCR 을 건너뛰고 (OCR-05)
 - 직전에 없던 문장만 changed 로 표시한다 (OCR-04).
+- 세션 안에서 나온 고유명사 번역을 기억해 같은 번역을 유지한다 (TRN-07).
 마지막 요청 후 ttl 이 지나면 지운다 (NFR-07). 번역 캐시는 세션과 무관하게 유지된다.
 """
 
@@ -13,6 +14,9 @@ from threading import Lock
 
 from app.schemas.ocr import OcrBlock
 
+# 세션당 기억할 고유명사 수 상한 (메모리·프롬프트 길이 제한)
+MAX_TERMS = 200
+
 
 @dataclass
 class SessionState:
@@ -21,6 +25,8 @@ class SessionState:
     image_height: int = 0
     blocks: list[OcrBlock] = field(default_factory=list)
     last_seen: float = 0.0
+    # 원문 고유명사 → 번역 (처음 정해진 번역을 유지한다)
+    terms: dict[str, str] = field(default_factory=dict)
 
     @property
     def texts(self) -> set[str]:
@@ -52,6 +58,7 @@ class SessionStore:
                 image_height=state.image_height,
                 blocks=list(state.blocks),
                 last_seen=state.last_seen,
+                terms=dict(state.terms),
             )
 
     def touch(self, session_id: str) -> None:
@@ -72,13 +79,34 @@ class SessionStore:
         with self._lock:
             now = self._clock()
             self._purge_expired(now)
+            previous = self._sessions.get(session_id)
             self._sessions[session_id] = SessionState(
                 frame_hash=frame_hash,
                 image_width=image_width,
                 image_height=image_height,
                 blocks=list(blocks),
                 last_seen=now,
+                terms=previous.terms if previous else {},
             )
+
+    def get_terms(self, session_id: str) -> dict[str, str]:
+        """세션의 고유명사 번역 복사본. 없으면 빈 dict."""
+        state = self.get(session_id)
+        return state.terms if state else {}
+
+    def add_terms(self, session_id: str, terms: dict[str, str]) -> None:
+        """새 고유명사만 추가한다. 이미 있는 번역은 바꾸지 않는다 (일관성, TRN-07)."""
+        with self._lock:
+            now = self._clock()
+            self._purge_expired(now)
+            state = self._sessions.setdefault(session_id, SessionState())
+            state.last_seen = now
+            for source, target in terms.items():
+                if len(state.terms) >= MAX_TERMS:
+                    break
+                source, target = source.strip(), target.strip()
+                if source and target:
+                    state.terms.setdefault(source, target)
 
     def delete(self, session_id: str) -> None:
         with self._lock:
