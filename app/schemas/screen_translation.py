@@ -16,6 +16,8 @@ class ScreenBlock(CamelModel):
     # 기울어진·뒤집힌 글자용 (OCR-08). bbox 는 이 상자를 감싸는 똑바른 사각형
     polygon: Polygon | None = Field(default=None, description=POLYGON_DESCRIPTION)
     angle: float = Field(default=0.0, description=ANGLE_DESCRIPTION)
+    # 이 문장만 번역에 실패하면 오류 코드 (translatedText 는 null, 앱은 원문 유지) (ERR-03)
+    error: str | None = None
 
 
 class ScreenTimings(CamelModel):

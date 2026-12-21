@@ -141,6 +141,10 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 
 제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 
+일부 문장만 번역에 실패하면(번역기 응답이 잘못됐거나 특정 문장을 거절) 요청은 **200** 으로 성공하고,
+실패한 문장만 `translatedText: null` + `error: "PROVIDER_UNAVAILABLE"` 이 됩니다 (`/translations` 의 item,
+`/screen-translations`·WS 의 block). 앱은 그 문장의 원문을 그대로 둡니다. 번역기 자체가 장애면 지금처럼 503/504 입니다.
+
 ## 빠른 시작
 
 ```bash

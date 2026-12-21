@@ -10,7 +10,7 @@ from typing import Protocol, TypeVar
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
-from app.services.translation.base import TranslationOutput, Translator
+from app.services.translation.base import TranslationContentError, TranslationOutput, Translator
 
 T = TypeVar("T")
 
@@ -80,7 +80,8 @@ async def _with_retry(
                 504, "TIMEOUT", f"translation took longer than {policy.timeout_seconds}s"
             )
         except AppError as exc:
-            if exc.status_code not in RETRYABLE_STATUS:
+            # 내용 오류는 같은 묶음을 다시 보내지 않고 나눠 보낸다 (_translate_splitting)
+            if exc.status_code not in RETRYABLE_STATUS or isinstance(exc, TranslationContentError):
                 raise
             error = exc
         # 키 오류처럼 번역기가 스스로 사용 불가로 바뀌었으면 더 기다리지 않는다
@@ -171,6 +172,46 @@ def relevant_terms(terms: dict[str, str], texts: list[str]) -> dict[str, str]:
 
 
 # sourceLanguage 로 "auto" 를 주면 문장마다 언어를 판별한다 (OCR-06)
+@dataclass
+class _Batch:
+    texts: list[str | None]  # None = 이 문장은 번역 실패
+    errors: list[str | None]
+    new_terms: dict[str, str]
+
+
+async def _translate_splitting(
+    run: Callable[[list[str]], Awaitable[TranslationOutput]], texts: list[str]
+) -> _Batch:
+    """묶음을 번역하고, 응답 내용 오류면 반으로 나눠 다시 보내 실패한 문장만 골라낸다 (ERR-03).
+
+    공급자 장애(네트워크·시간 초과·5xx)는 나눠도 소용없어 그대로 올려 보낸다 → 요청 전체 503/504.
+    나눈 두 쪽은 동시에 보내므로 추가 지연은 대략 log2(문장 수) 번의 왕복이다.
+    """
+    try:
+        out = await run(texts)
+        return _Batch(list(out.texts), [None] * len(texts), dict(out.new_terms))
+    except TranslationContentError as exc:
+        if len(texts) == 1:
+            logger.warning("translation failed for 1 text: %s", exc.message)
+            return _Batch([None], [exc.code], {})
+        logger.warning("translation content error for %d texts, splitting", len(texts))
+    mid = len(texts) // 2
+    halves = await asyncio.gather(
+        _translate_splitting(run, texts[:mid]),
+        _translate_splitting(run, texts[mid:]),
+        return_exceptions=True,
+    )
+    for half in halves:
+        if isinstance(half, BaseException):
+            raise half
+    left, right = halves
+    return _Batch(
+        left.texts + right.texts,
+        left.errors + right.errors,
+        {**left.new_terms, **right.new_terms},
+    )
+
+
 def glossary_variant(glossary: dict[str, str] | None, text: str) -> str:
     """이 문장에 쓰인 용어집 항목의 지문 (캐시 키용). 쓰인 항목이 없으면 ""."""
     used = relevant_terms(glossary or {}, [text])
@@ -211,6 +252,9 @@ async def translate_with_cache(
     glossary: 사용자 용어집 (TRN-08). memory 보다 우선한다. 용어집 단어가 들어간 문장은
               용어집 내용별로 따로 캐시한다 (다른 용어집으로 번역한 결과를 재사용하지 않게).
 
+    일부 문장만 실패하면(응답 내용 오류) 그 문장만 text None + error 로 돌려준다 (ERR-03).
+    공급자 장애면 AppError(503/504) 를 던진다.
+
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
     results: list[TranslatedText | None] = [None] * len(texts)
@@ -230,18 +274,24 @@ async def translate_with_cache(
     if misses:
         unique = list(misses)
         known = {**(memory.get() if memory else {}), **(glossary or {})}
-        args = (translator, unique, source, target, mode, policy or RetryPolicy())
-        extra = (trim_context(context), relevant_terms(known, unique), glossary or None)
+        policy = policy or RetryPolicy()
+        trimmed = trim_context(context)
+
+        async def run(batch: list[str]) -> TranslationOutput:
+            args = (translator, batch, source, target, mode, policy)
+            extra = (trimmed, relevant_terms(known, batch), glossary or None)
+            if memory is not None:
+                return await call_translator_learning(*args, *extra)
+            return TranslationOutput(await call_translator(*args, *extra))
+
+        batch = await _translate_splitting(run, unique)
         if memory is not None:
-            output = await call_translator_learning(*args, *extra)
-            memory.add(output.new_terms)
-            translated = output.texts
-        else:
-            translated = await call_translator(*args, *extra)
-        for text, out in zip(unique, translated, strict=True):
-            cache.set(key(text), out)
+            memory.add(batch.new_terms)
+        for text, out, error in zip(unique, batch.texts, batch.errors, strict=True):
+            if out is not None:
+                cache.set(key(text), out)  # 실패한 문장은 캐시하지 않는다
             for i in misses[text]:
-                results[i] = TranslatedText(out, cached=False)
+                results[i] = TranslatedText(out, cached=False, error=error)
     translate_ms = int((time.perf_counter() - start) * 1000)
 
     # 문장 원문은 남기지 않는다 (화면 내용이 로그에 쌓이지 않게). 개수만 기록

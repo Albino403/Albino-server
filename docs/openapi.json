@@ -887,6 +887,17 @@
             "title": "Angle",
             "description": "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]",
             "default": 0.0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
           }
         },
         "type": "object",

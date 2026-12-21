@@ -10,6 +10,7 @@ import deepl
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.errors import AppError
+from app.services.translation.base import TranslationContentError
 
 # 우리 언어 코드 → DeepL 언어 코드
 _SOURCE = {"en": "EN"}
@@ -36,6 +37,8 @@ def build_context(
 
 # 재시도해도 낫지 않는 오류 (키 오류, 사용량 초과). 한 번 나면 서버를 다시 켤 때까지 ready=False
 _FATAL = (deepl.AuthorizationException, deepl.QuotaExceededException)
+# 잘못된 요청·너무 큰 요청. 네트워크·429·5xx 는 여기 들지 않는다
+_CONTENT_STATUS = (400, 413)
 
 logger = logging.getLogger("albino.translation")
 
@@ -70,6 +73,9 @@ class DeepLTranslator:
         if isinstance(exc, _FATAL):
             self.broken = type(exc).__name__
             logger.error("deepl disabled: %s", self.broken)
+        elif getattr(exc, "http_status_code", None) in _CONTENT_STATUS:
+            # 요청 내용 때문에 거절됨 → 문장을 나눠 다시 보내면 나머지는 번역된다 (ERR-03)
+            return TranslationContentError(f"deepl: {type(exc).__name__}")
         return AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {type(exc).__name__}")
 
     async def check(self) -> None:
