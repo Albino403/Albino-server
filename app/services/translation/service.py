@@ -1,0 +1,56 @@
+import time
+from dataclasses import dataclass
+
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.services.cache import TranslationCache
+from app.services.translation.base import Translator
+
+
+@dataclass
+class TranslatedText:
+    text: str | None
+    cached: bool
+    error: str | None = None
+
+
+def validate_languages(settings: Settings, source: str, target: str) -> None:
+    if source not in settings.supported_source_languages:
+        raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported source language: {source}")
+    if target not in settings.supported_target_languages:
+        raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported target language: {target}")
+
+
+async def translate_with_cache(
+    translator: Translator,
+    cache: TranslationCache,
+    texts: list[str],
+    source: str,
+    target: str,
+    mode: str,
+) -> tuple[list[TranslatedText], int]:
+    """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
+
+    반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
+    """
+    results: list[TranslatedText | None] = [None] * len(texts)
+    misses: dict[str, list[int]] = {}
+
+    for i, text in enumerate(texts):
+        hit = cache.get(cache.key(text, source, target, mode))
+        if hit is not None:
+            results[i] = TranslatedText(hit, cached=True)
+        else:
+            misses.setdefault(text, []).append(i)
+
+    start = time.perf_counter()
+    if misses:
+        unique = list(misses)
+        translated = await translator.translate(unique, source, target, mode)
+        for text, out in zip(unique, translated, strict=True):
+            cache.set(cache.key(text, source, target, mode), out)
+            for i in misses[text]:
+                results[i] = TranslatedText(out, cached=False)
+    translate_ms = int((time.perf_counter() - start) * 1000)
+
+    return [r for r in results if r is not None], translate_ms

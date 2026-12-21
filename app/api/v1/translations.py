@@ -1,0 +1,39 @@
+from fastapi import APIRouter
+
+from app.api.deps import CacheDep, SettingsDep, TranslatorDep
+from app.schemas.translation import (
+    TranslationItemOut,
+    TranslationRequest,
+    TranslationResponse,
+    TranslationTimings,
+)
+from app.services.translation.service import translate_with_cache, validate_languages
+
+router = APIRouter(tags=["translations"])
+
+
+@router.post("/translations", response_model=TranslationResponse)
+async def translations(
+    body: TranslationRequest,
+    settings: SettingsDep,
+    translator: TranslatorDep,
+    cache: CacheDep,
+) -> TranslationResponse:
+    validate_languages(settings, body.source_language, body.target_language)
+    results, translate_ms = await translate_with_cache(
+        translator,
+        cache,
+        [item.text for item in body.items],
+        body.source_language,
+        body.target_language,
+        body.mode,
+    )
+    return TranslationResponse(
+        request_id=body.request_id,
+        provider=translator.provider,
+        items=[
+            TranslationItemOut(id=item.id, translated_text=r.text, cached=r.cached, error=r.error)
+            for item, r in zip(body.items, results, strict=True)
+        ],
+        timings=TranslationTimings(translate_ms=translate_ms),
+    )
