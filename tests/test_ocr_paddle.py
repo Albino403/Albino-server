@@ -1,10 +1,13 @@
 """PaddleOcrEngine 좌표 변환 테스트 (실제 모델 없이 가짜 predictor 사용)."""
 
-import numpy as np
 import pytest
-from PIL import Image
 
+# paddleocr(ocr 의존성 그룹)가 없는 환경(CI 등)에서는 이 파일 전체를 건너뛴다.
+# numpy 도 ocr 그룹으로만 설치되므로 반드시 이 줄 다음에 import 한다.
 pytest.importorskip("paddleocr")
+
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from app.services.ocr.paddle import PaddleOcrEngine  # noqa: E402
 
