@@ -53,6 +53,7 @@ sequenceDiagram
 | Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기, 밀리면 최신 프레임만 처리 | ✅ [#11](https://github.com/Albino403/Albino-server/issues/11) |
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |
+| 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
 | 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
