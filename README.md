@@ -57,6 +57,7 @@ sequenceDiagram
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
 | 사용자 용어집 | `/translations` 의 `glossary` 로 지정한 단어 번역을 우선 적용 (DeepL 은 용어집 기능, OpenAI 는 프롬프트) | ✅ [#16](https://github.com/Albino403/Albino-server/issues/16) |
 | 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
+| 기울어진·뒤집힌 글자 | 간판처럼 기운 글자, 세로·거꾸로 된 글자도 인식하고 기운 상자(`polygon`)와 각도(`angle`)를 반환 | ✅ [#17](https://github.com/Albino403/Albino-server/issues/17) |
 | 실시간 음성 자막 | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기 | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
@@ -141,6 +142,10 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 
 제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 
+일부 문장만 번역에 실패하면(번역기 응답이 잘못됐거나 특정 문장을 거절) 요청은 **200** 으로 성공하고,
+실패한 문장만 `translatedText: null` + `error: "PROVIDER_UNAVAILABLE"` 이 됩니다 (`/translations` 의 item,
+`/screen-translations`·WS 의 block). 앱은 그 문장의 원문을 그대로 둡니다. 번역기 자체가 장애면 지금처럼 503/504 입니다.
+
 ## 빠른 시작
 
 ```bash
@@ -155,6 +160,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
   서버가 시작할 때 키를 한 번 확인하고, 문제가 있으면 `/health` 의 `translator.ready` 가 `false` 가 됩니다.
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
+- **시연 서버**는 발표용 노트북에서 `uv run python scripts/serve.py` 로 띄웁니다. 설치부터 방화벽·인터넷 없는 시연까지 [`docs/deploy.md`](docs/deploy.md).
 - 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
 
 ## 프로젝트 구조
@@ -174,7 +180,7 @@ app/
   services/audio_stream.py  WebSocket 음성 자막
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```

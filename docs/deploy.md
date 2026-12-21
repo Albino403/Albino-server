@@ -1,0 +1,137 @@
+# 시연 서버 실행 절차 (발표용 노트북, 로컬)
+
+시연 서버는 **발표용 노트북에서 로컬로** 띄운다 (2026-12-21 결정, #36).
+클라우드·HTTPS·Docker 는 쓰지 않는다. 비용이 없고, 화면 이미지가 노트북 밖으로 나가지 않으며(NFR-06),
+OCR·음성 인식은 인터넷 없이 돈다.
+
+완료 기준: 이 문서 절차만으로 서버를 띄우고, 앱 PC 에서 `/health` 가 `"status": "ok"` 로 응답한다.
+
+## 한눈에 보기
+
+```bash
+uv sync --group ocr --group stt              # 1. 설치 (처음 한 번)
+cp .env.example .env                         # 2. 설정 (처음 한 번, 아래 표대로 수정)
+uv run python scripts/prefetch_models.py     # 3. 모델 미리 받기 (인터넷 있을 때 한 번)
+uv run python scripts/serve.py               # 4. 실행 → 출력된 "앱 PC" 주소를 앱에 입력
+uv run python scripts/demo_check.py --url http://<노트북 IP>:8000   # 5. 앱 PC 에서 점검
+```
+
+## 1. 설치 (처음 한 번)
+
+| | Windows | macOS |
+| --- | --- | --- |
+| uv | `winget install astral-sh.uv` | `brew install uv` |
+| 코드 | `git clone https://github.com/Albino403/Albino-server.git` | 같음 |
+| 의존성 | `uv sync --group ocr --group stt` | 같음 |
+
+- `--group ocr` 은 PaddleOCR, `--group stt` 는 음성 자막(Whisper)이다. 음성 자막을 안 쓰면 `stt` 는 빼도 된다.
+- `uv sync` 는 지정한 그룹만 남기므로, 나중에 다시 실행할 때도 두 그룹을 함께 적는다.
+
+## 2. 설정 `.env` (처음 한 번)
+
+`cp .env.example .env` (Windows PowerShell 은 `copy .env.example .env`) 후 아래 값만 바꾼다.
+
+| 키 | 시연 값 | 설명 |
+| --- | --- | --- |
+| `MOCK_MODE` | `false` | true 면 고정 응답 (앱 연동 테스트용) |
+| `TRANSLATOR_PROVIDER` | `deepl` 또는 `openai` | 팀 결정 전이면 둘 중 키가 있는 쪽 (#3, #10) |
+| `DEEPL_API_KEY` / `OPENAI_API_KEY` | 담당자가 직접 입력 | **채팅·문서·커밋에 붙여 넣지 않는다** |
+| `OCR_ENGINE` | `paddleocr` | 기본값 그대로 |
+| `STT_ENGINE` | `whisper` | 음성 자막을 안 쓰면 `mock` |
+
+나머지(제한 시간, 요청 제한 120회/분 등)는 기본값 그대로 둔다. `.env` 는 git 에 올라가지 않는다.
+
+## 3. 모델 미리 받기 (인터넷 있을 때 한 번)
+
+```bash
+uv run python scripts/prefetch_models.py
+```
+
+- PaddleOCR 모델은 `~/.paddlex/official_models`, Whisper 모델은 `~/.cache/huggingface` 에 저장된다.
+- 받아 두면 시연장에서는 `serve.py --offline` 으로 인터넷 없이 OCR·음성 인식이 뜬다.
+- `.env` 의 모델 이름을 바꿨다면 다시 실행한다.
+
+## 4. 실행
+
+```bash
+uv run python scripts/serve.py              # 인터넷 있음
+uv run python scripts/serve.py --offline    # 인터넷 없음 (모델을 내려받으려 하지 않음)
+uv run python scripts/serve.py --check      # 띄우지 않고 점검만
+```
+
+시작하면 먼저 점검 결과와 접속 주소를 보여 준다.
+
+```txt
+시연 서버 점검
+  ✅ .env: 있음
+  ✅ MOCK_MODE: false
+  ✅ OCR: PaddleOCR (PP-OCRv6_small_det)
+  ✅ 번역: deepl (키 있음, 실제 확인은 서버 시작 때 /health)
+  ✅ 음성 인식: Whisper base.en
+
+접속 주소
+  이 PC:  http://localhost:8000/api/v1/health
+  앱 PC:  http://192.168.0.12:8000  (같은 와이파이, 방화벽 허용 필요)
+```
+
+- ❌ 가 있으면 서버를 띄우지 않는다. 표시된 대로 고치고 다시 실행한다.
+- 워커는 항상 1개다. 세션·번역 캐시·요청 제한이 프로세스 메모리에 있어서 여러 개면 서로 다른 값을 본다.
+- 종료는 `Ctrl+C`. 종료하면 세션·캐시는 모두 사라진다 (이미지·오디오는 원래 저장하지 않는다).
+
+## 5. 앱 PC 에서 연결
+
+**앱을 같은 노트북에서 실행하면** 앱 서버 주소에 `http://localhost:8000` 을 넣으면 끝이다 (네트워크·방화벽 신경 쓸 필요 없음).
+
+**앱을 다른 PC 에서 실행하면**
+
+1. 두 PC 를 **같은 와이파이**에 연결한다.
+2. 노트북 방화벽에서 포트 8000 을 연다.
+   - Windows: 처음 실행할 때 뜨는 방화벽 창에서 **개인 네트워크 허용**. 창이 안 떴거나 거부했다면 관리자 PowerShell 에서
+     ```powershell
+     New-NetFirewallRule -DisplayName "Albino 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
+     ```
+     와이파이가 "공용 네트워크"로 잡혀 있으면 설정 → 네트워크 → 와이파이 속성에서 "개인 네트워크"로 바꾼다.
+   - macOS: 시스템 설정 → 네트워크 → 방화벽이 켜져 있으면 "옵션"에서 python 의 수신 연결을 허용한다.
+3. 앱 PC 브라우저에서 `http://<노트북 IP>:8000/api/v1/health` 를 열어 `"status": "ok"` 와 각 `ready: true` 를 확인한다.
+4. 앱 서버 주소에 `http://<노트북 IP>:8000` 을 넣는다.
+
+## 6. 시연 전 점검
+
+```bash
+uv run python scripts/demo_check.py --url http://<노트북 IP>:8000
+```
+
+8개 항목이 모두 ✅ 인지 확인한다. mock 엔진이 섞여 있으면 ⚠️ 가 뜬다. 수동 확인 항목과 리허설 순서는
+[`docs/demo-rehearsal.md`](demo-rehearsal.md) 를 따른다.
+
+## 인터넷
+
+| 기능 | 인터넷 필요? |
+| --- | --- |
+| OCR (PaddleOCR) | 아니오 (모델을 미리 받았다면) |
+| 음성 인식 (Whisper) | 아니오 (모델을 미리 받았다면) |
+| 번역 (DeepL·OpenAI) | **예** — 클라우드 API |
+
+- 시연장 와이파이가 불안하면 **휴대폰 핫스팟**에 노트북(과 앱 PC)을 연결한다.
+- 번역기 키는 서버 시작 때 한 번 확인한다. 이때 인터넷이 없으면 로그만 남기고 서버는 뜨며, 인터넷이 붙은 뒤의 요청은 정상 번역된다.
+- 같은 문장은 번역 캐시에서 바로 나오므로, 리허설 때 시연 화면을 한 번 돌려 두면 본 시연의 번역 지연이 줄어든다
+  (서버를 다시 켜면 캐시가 비워진다).
+
+## 문제 해결
+
+| 증상 | 원인·해결 |
+| --- | --- |
+| 앱 PC 에서 접속이 안 됨 (localhost 는 됨) | 방화벽(5-2), 다른 와이파이, 시연장 와이파이의 기기 간 차단(AP 격리) → 핫스팟 사용 |
+| `/health` 의 `ocr.ready: false` | `uv sync --group ocr --group stt` 를 안 했거나 모델이 없음 → 3번 다시 |
+| `translator.ready: false` | 키가 틀렸거나 한도 초과. `.env` 확인 후 서버 재시작 |
+| `stt.ready: false` | 음성 자막만 꺼진 상태. `--offline` 인데 Whisper 모델을 안 받았으면 3번 다시 |
+| 첫 요청이 수십 초 걸림 | 모델을 내려받는 중 → 시연 전에 3번을 해 둔다 |
+| 응답이 `RATE_LIMITED` (429) | 한 PC 에서 분당 120회 초과. 앱의 캡처 주기를 늘리거나 `.env` 의 `RATE_LIMIT_PER_MINUTE` 를 올린다 (0 = 끔) |
+| `Address already in use` | 이미 서버가 떠 있음 → 기존 창을 닫거나 `--port 8001` |
+| 결과가 계속 "Welcome, adventurer!" | `MOCK_MODE=true` 상태 → `.env` 를 고치고 재시작 |
+
+## 범위 밖 (결정에 따라 하지 않은 것)
+
+- HTTPS: 같은 네트워크 안에서 앱과 서버가 직접 통신하므로 쓰지 않는다. 클라우드로 옮기면 리버스 프록시(Caddy 등)로 붙인다.
+- 클라우드 배포·Docker, 프록시 뒤 실제 IP(`X-Forwarded-For`) 처리, 접근 제한.
+  클라우드로 옮기기로 하면 별도 이슈로 진행한다. 요청 제한이 클라이언트 IP 기준이라 프록시 뒤에서는 IP 처리가 꼭 필요하다.

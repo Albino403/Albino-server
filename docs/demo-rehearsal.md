@@ -25,11 +25,11 @@ uv run python scripts/demo_check.py --url http://<서버 주소>:8000
 | 이미지가 서버에 저장되지 않음 | 자동 테스트 `test_no_storage.py` + 점검 기록 [`privacy.md`](privacy.md) | 백엔드 |
 | API 키가 저장소와 앱에 없음 | 저장소: 자동 (키 모양 검색) · 앱: Flutter 팀 확인 | 백엔드 + Flutter |
 | Flutter 연결 상태 실제 지연·OCR 실패 기록 | `latency_probe.py` + 앱 측정 → [`flutter-integration.md`](flutter-integration.md) | 백엔드 + Flutter |
-| 시연 서버 환경 준비 | #36 | 백엔드 |
+| 시연 서버 환경 준비 ([`deploy.md`](deploy.md)) | #36 | 백엔드 |
 
 ## 리허설 순서 (제안)
 
-1. 시연 PC 에서 서버 실행 (#36 절차), `demo_check.py` 통과 확인
+1. 시연 PC 에서 `scripts/serve.py` 로 서버 실행 ([`deploy.md`](deploy.md)), `demo_check.py` 통과 확인
 2. 앱 PC 에서 `/health` 접속 확인 (같은 네트워크)
 3. 게임 메뉴 → 간판 → 대화창 → 영상 자막 순서로 실제 화면 번역, 지연·오인식 기록
 4. 같은 화면에 머물러 서버 로그에서 `ocr skipped` 확인

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     ocr_rec_model: str = "PP-OCRv6_small_rec"
     # 0 이면 원본 크기로 인식, 그 외에는 긴 변을 이 값으로 축소해서 인식
     ocr_max_side: int = 0
+    # 뒤집힌(180도)·세로 글자 방향 판별 (OCR-08). 속도 차이는 거의 없다 (docs/ocr-poc.md)
+    ocr_textline_orientation: bool = True
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""

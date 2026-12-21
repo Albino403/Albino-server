@@ -1,0 +1,99 @@
+"""시연 서버 실행·모델 미리 받기 스크립트 (#36). 서버를 실제로 띄우지 않는다."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import prefetch_models  # noqa: E402
+import serve  # noqa: E402
+
+from app.core.config import Settings  # noqa: E402
+
+
+def statuses(checks):
+    return {item: status for status, item, _ in checks}
+
+
+def real(**kw) -> Settings:
+    base = dict(mock_mode=False, ocr_engine="mock", translator_provider="mock", stt_engine="mock")
+    return Settings(**{**base, **kw})
+
+
+def test_mock_mode_is_warning_only():
+    checks = serve.preflight(Settings(mock_mode=True), env_exists=True)
+    assert statuses(checks)["MOCK_MODE"] == serve.WARN
+    assert serve.FAIL not in statuses(checks).values()
+
+
+def test_missing_env_is_warning():
+    assert statuses(serve.preflight(real(), env_exists=False))[".env"] == serve.WARN
+
+
+@pytest.mark.parametrize("provider", ["deepl", "openai"])
+def test_missing_api_key_fails(provider):
+    checks = serve.preflight(real(translator_provider=provider), env_exists=True)
+    assert statuses(checks)["번역"] == serve.FAIL
+
+
+def test_api_key_value_is_never_printed():
+    secret = "fake-secret-value-for-test"
+    checks = serve.preflight(real(translator_provider="openai", openai_api_key=secret), True)
+    assert statuses(checks)["번역"] == serve.OK
+    assert all(secret not in detail for _, _, detail in checks)
+
+
+def test_unknown_engines_fail():
+    checks = serve.preflight(real(ocr_engine="tesseract", translator_provider="papago"), True)
+    assert statuses(checks)["OCR"] == serve.FAIL
+    assert statuses(checks)["번역"] == serve.FAIL
+
+
+def test_missing_optional_stt_is_only_warning(monkeypatch):
+    monkeypatch.setattr(serve, "installed", lambda module: module != "faster_whisper")
+    checks = serve.preflight(real(stt_engine="whisper"), True)
+    assert statuses(checks)["음성 인식"] == serve.WARN
+
+
+def test_missing_paddleocr_fails(monkeypatch):
+    monkeypatch.setattr(serve, "installed", lambda module: False)
+    checks = serve.preflight(real(ocr_engine="paddleocr"), True)
+    assert statuses(checks)["OCR"] == serve.FAIL
+
+
+def test_lan_ip_is_none_or_private_looking():
+    ip = serve.lan_ip()
+    assert ip is None or (ip.count(".") == 3 and not ip.startswith("127."))
+
+
+def test_check_mode_exit_code(monkeypatch, capsys):
+    monkeypatch.setenv("MOCK_MODE", "false")
+    monkeypatch.setenv("OCR_ENGINE", "mock")
+    monkeypatch.setenv("STT_ENGINE", "mock")
+    monkeypatch.setenv("TRANSLATOR_PROVIDER", "deepl")
+    monkeypatch.setenv("DEEPL_API_KEY", "")
+    assert serve.main(["--check"]) == 1
+    monkeypatch.setenv("TRANSLATOR_PROVIDER", "mock")
+    assert serve.main(["--check", "--port", "9999"]) == 0
+    assert "http://localhost:9999/api/v1/health" in capsys.readouterr().out
+
+
+def test_offline_flag_sets_hf_offline(monkeypatch):
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    monkeypatch.setenv("MOCK_MODE", "true")
+    serve.main(["--check", "--offline"])
+    import os
+
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
+    monkeypatch.delenv("HF_HUB_OFFLINE")
+
+
+def test_prefetch_skips_everything():
+    assert prefetch_models.main(["--skip-ocr", "--skip-stt"]) == 0
+
+
+def test_prefetch_stt_skipped_when_not_whisper(capsys):
+    assert prefetch_models.prefetch_stt(Settings(stt_engine="mock")) is True
+    assert "건너뜀" in capsys.readouterr().out
