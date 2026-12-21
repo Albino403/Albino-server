@@ -10,6 +10,17 @@ Flutter 데스크톱 앱이 보낸 화면 캡처에서 **영어 문자와 좌표
 - 기획·명세: 노션 `아이디어 페스티벌 / 백엔드`, `API 명세서` (기능 ID: OCR-xx, TRN-xx, ERR-xx, NFR-xx)
 - 작업 단위: GitHub 이슈. 라벨 `P0`(MVP 필수) > `P1` > `P2`
 - 목표 지연: 캡처 → 번역 표시 3초 이내 (NFR-01), OCR 프레임당 1초 이하
+- 제품 소개(노션 정리본): [`docs/product-brief.md`](docs/product-brief.md). 기능 작업 전에 읽는다.
+
+## 미정 사항 (혼자 결정하지 말 것)
+
+아래는 팀에서 정하지 않았다. 필요하면 사용자에게 묻고, 아니면 `TODO` 로 남기고 PR 에 적는다 (#10).
+
+- **제품 방향:** 제품 소개는 Windows 독립 앱 + Windows OCR + Whisper + 로컬 웹 서버(자막 URL·낭독 페이지),
+  노션 백엔드 페이지와 현재 코드는 Flutter 앱 + PaddleOCR + DeepL/OpenAI + HTTP API. 둘 다 후보다.
+  → 엔진은 반드시 인터페이스 뒤에 두어 어느 쪽이든 붙일 수 있게 한다.
+- 번역 엔진과 비용 모델 (무료 / 구독 / 사용자 API 키), 로컬 vs 클라우드 모델, 최종 OCR 엔진
+- 앱 이름, 첫 지원 게임 목록
 
 ## 명령어
 
@@ -33,10 +44,11 @@ app/
   schemas/              요청·응답 DTO
   services/ocr/         OcrEngine 인터페이스 + 구현 (mock, paddleocr)
   services/translation/ Translator 인터페이스 + 구현 (mock, deepl/openai 예정)
+                        모든 번역은 service.py 의 translate_with_cache 를 거친다
   services/cache.py     번역 LRU 캐시
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
-docs/                   PoC 결과 등 측정 기록
+docs/                   제품 소개, PoC 결과 등 측정 기록
 .claude/                Claude Code 하네스 (hooks, skills, 팀 공용 settings.json)
 ```
 
@@ -48,15 +60,30 @@ docs/                   PoC 결과 등 측정 기록
   코드 이름은 API 명세서의 오류 표를 따른다 (예: `PAYLOAD_TOO_LARGE`, `PROVIDER_UNAVAILABLE`).
 - 외부 서비스(OCR, 번역)는 반드시 인터페이스(`OcrEngine`, `Translator`) 뒤에 두고
   `create_ocr_engine` / `create_translator` 에서 설정으로 고른다. 라우터에서 SDK 를 직접 부르지 않는다.
+- 엔진·캐시·설정은 `api/deps.py` 의 `*Dep` 으로만 받는다. 전역 변수 금지. 로직은 `services/`, 라우트는 얇게.
 - 새 구현을 추가해도 mock 은 계속 동작해야 한다 (`MOCK_MODE=true` 로 Flutter 팀이 연동 테스트 중).
+- **Mock 응답은 앱 팀과의 계약이다.** mock 출력을 바꾸면 테스트를 고치고 PR·보고에 반드시 적는다.
+- 무거운 모델은 요청마다가 아니라 엔진 생성 시 한 번만 로드한다. 로드에 실패해도 서버 시작이 죽으면 안 된다
+  (`Unavailable*` 엔진 + `/health` 의 `ready: false`).
 - OCR bbox 는 **원본 프레임 기준 픽셀, 원점 왼쪽 위**. 축소해서 처리했다면 원래 크기로 되돌린다.
 - `frameId`, `requestId` 는 요청 값을 그대로 응답에 넣는다.
-- 무거운 동기 작업(OCR 추론)은 `run_in_threadpool` 로 감싼다.
+- 무거운 동기 작업(OCR·로컬 모델 추론)은 `run_in_threadpool` 로 감싼다. 번역기 호출은 `async`.
 - 새 설정은 `core/config.py` 와 `.env.example` 에 함께 추가하고 주석을 단다.
+- 미완성 부분의 TODO 에는 기능 ID 를 남긴다 (예: `TODO(OCR-04)`, `TODO(NFR-07)`).
+- 자막·낭독용 출력은 순수 텍스트로. 화면낭독기가 읽어 버릴 장식 문자나 HTML 을 넣지 않는다.
+- 커밋 메시지, 주석, 문서는 한국어로 쓴다 (파일이 이미 영어면 그대로).
+
+## 작업별 절차 (Claude Code 스킬)
+
+- 이슈 하나를 PR 까지: `/work-issue <번호>` (`.claude/skills/work-issue`)
+- 엔진 추가·교체 (OCR, 번역, 음성 인식, TTS): `.claude/skills/add-engine`
+- 엔드포인트 추가·응답 형식 변경: `.claude/skills/add-endpoint`
+
+다른 에이전트도 같은 절차를 따르려면 위 `SKILL.md` 파일을 읽으면 된다.
 
 ## 절대 하지 말 것
 
-- 업로드 이미지를 디스크·DB·로그에 저장 (NFR-06). 메모리에서만 처리하고 버린다.
+- 업로드 이미지·오디오를 디스크·DB·로그에 저장 (NFR-06). 메모리에서만 처리하고 버린다.
 - API 키를 코드·테스트·커밋·로그에 넣기. 키는 `.env` 에만 둔다 (`.env` 는 읽지도 수정하지도 않는다).
 - 테스트에서 실제 외부 API(DeepL, OpenAI) 호출. 가짜 구현이나 monkeypatch 를 쓴다.
 - 무거운 의존성(paddleocr 등)을 기본 의존성에 추가. `[dependency-groups]` 에 따로 두고,
