@@ -40,11 +40,45 @@
   위치 자체는 정확하며, 오버레이로 원문을 덮는 용도로는 이 여백이 오히려 적당하다.
 - 같은 줄의 인접 단어 상자는 문장 하나로 합친다(OCR-03, `app/services/ocr/grouping.py`).
 
+## 실제 스크린샷 재측정 (#7)
+
+합성 이미지는 실제 화면보다 쉽다. 실제 게임·영상 스크린샷과 팀원 Windows PC 로 다시 잰다.
+이미지는 저작권 때문에 저장소에 올리지 않고 정답 라벨(`tests/images/real/labels.json`)만 커밋한다.
+모으는 법과 라벨 형식은 [`tests/images/real/README.md`](../tests/images/real/README.md).
+
+### 측정 절차 (팀원 PC 포함)
+
+1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
+2. 실행:
+   ```bash
+   uv sync --group ocr
+   uv run --group ocr python scripts/ocr_real_benchmark.py --dump > ocr-real-<이름>.txt
+   ```
+3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
+4. 프레임당 중앙값이 **1초를 넘으면** 줄이는 순서 (노션 0.3):
+   `OCR_MAX_SIDE=640` (표의 half) → 영역 캡처 (표의 region) → GPU.
+5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
+
+### 결과
+
+<!-- TODO(#7): 측정 후 표를 채운다. scripts/ocr_real_benchmark.py 출력 그대로 붙이면 된다. -->
+
+| PC | 환경 (스크립트 첫 줄) | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mac (개발) | 측정 전 | full | | | | | | |
+| Windows (팀원) | 측정 전 | full | | | | | | |
+
+오인식 사례:
+
+| 화면 종류 | 정답 | 인식 결과 | 신뢰도 | 원인 추정 |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+신뢰도 기준값: 측정 전 (현재 `OCR_MIN_CONFIDENCE=0.5`)
+
 ## 한계 / 다음 할 일
 
-- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷을 `tests/images/real/`에 모아 다시 측정해야 한다.
-- Windows 팀원 PC(CPU 사양 다름)에서도 측정 필요. 1초를 넘으면 `OCR_MAX_SIDE=640` → 영역 캡처 → GPU 순으로 줄인다.
-- 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
+- 실제 스크린샷·Windows PC 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
 - 기울어진 글자(OCR-08, P2)는 `use_textline_orientation=False`로 꺼 둔 상태.
 
 ## 재현
@@ -54,4 +88,5 @@ uv sync --group ocr
 uv run python scripts/make_test_images.py          # 테스트 이미지 + 정답 생성
 uv run --group ocr python scripts/ocr_benchmark.py # 전체 비교 (약 6분)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes full --verbose
+uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
 ```

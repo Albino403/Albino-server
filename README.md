@@ -157,7 +157,7 @@ app/
   services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
+scripts/         테스트 이미지 생성, OCR 벤치마크 (합성·실제 스크린샷), 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
