@@ -44,11 +44,12 @@ app/
   schemas/              요청·응답 DTO
   services/ocr/         OcrEngine 인터페이스 + 구현 (mock, paddleocr)
   services/translation/ Translator 인터페이스 + 구현 (mock, deepl/openai 예정)
-                        모든 번역은 service.py 의 translate_with_cache 를 거친다
+                        모든 번역은 service.py 의 translate_with_cache 를 거친다 (캐시·제한 시간·재시도)
   services/cache.py     번역 LRU 캐시
   services/frame.py     프레임 처리: 해시 비교로 OCR 생략, 직전 문장과 비교해 changed 계산
   services/session.py   세션 저장소 (sessionId → 직전 프레임 해시·문장, TTL 만료)
   services/image.py     업로드 검사·해시·디코딩 (이미지는 메모리에서만 다룬다)
+  services/rate_limit.py 요청 제한 (/health 를 뺀 라우터에 dependencies 로 적용)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록
