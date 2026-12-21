@@ -8,6 +8,16 @@ class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+# 기운 상자 네 점 [[x, y], ...]: 읽는 방향 기준 왼쪽 위부터 시계 방향, 원본 프레임 픽셀 (OCR-08)
+Polygon = list[tuple[int, int]]
+
+# 예: 뒤집힌 글자 180, 위로 읽는 세로 글자 -90
+ANGLE_DESCRIPTION = "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]"
+POLYGON_DESCRIPTION = (
+    "글자를 감싸는 기운 상자 네 점 [[x, y], ...], 읽는 방향 기준 왼쪽 위부터 시계 방향"
+)
+
+
 class BBox(CamelModel):
     """원본 프레임 기준 픽셀 좌표, 원점은 왼쪽 위."""
 
