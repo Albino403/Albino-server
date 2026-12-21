@@ -24,13 +24,20 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
   (첫 실행 때 PaddleOCR 모델을 내려받아 수십 초 걸림)
 - 같은 와이파이의 Flutter 팀은 `http://<내 PC IP>:8000` 으로 접속
 
-## 테스트 / 린트
+## 검증 (테스트 / 린트)
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format .
+uv run python scripts/check.py        # format 검사 + lint + test (PR 전에 반드시 통과)
+uv run python scripts/check.py --fix  # 자동 포맷·수정 후 검사
 ```
+
+## 작업 방식 / AI 에이전트
+
+- 이슈 1개 = 브랜치(`feat/<번호>-<작업>`) 1개 = PR 1개, `main` 은 PR 로만 머지
+- 규칙은 [`AGENTS.md`](AGENTS.md) 가 기준 (Claude Code 는 `CLAUDE.md` 가 이를 불러옴)
+- Claude Code 에서 `/work-issue <번호>` 로 이슈를 브랜치 → 구현 → 검증 → PR 까지 진행
+- `.claude/settings.json` hooks: 수정한 파이썬 파일 자동 포맷, 종료 전 `scripts/check.py` 강제,
+  main 직접 커밋·푸시 / force push / PR 머지 / `.env` 수정 차단
 
 ## 브랜치 규칙
 
