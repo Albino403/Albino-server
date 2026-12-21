@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi.concurrency import run_in_threadpool
 
@@ -27,6 +27,8 @@ class FrameResult:
     blocks: list[OcrBlock]
     decode_ms: int
     ocr_ms: int
+    # 직전 프레임에 있었고 이번에는 사라진 문장 (예: 앞 대사). 번역 문맥으로 쓴다 (TRN-04)
+    previous_texts: list[str] = field(default_factory=list)
 
 
 async def recognize_frame(
@@ -92,6 +94,8 @@ async def recognize_frame(
             session_id,
         )
         sessions.update(session_id, digest, decoded.width, decoded.height, blocks)
+    current = {b.text for b in blocks}
+    gone = [b.text for b in previous.blocks if b.text not in current] if previous else []
     return FrameResult(
         skipped=False,
         image_width=decoded.width,
@@ -99,4 +103,5 @@ async def recognize_frame(
         blocks=blocks,
         decode_ms=decode_ms,
         ocr_ms=ocr_ms,
+        previous_texts=gone,
     )

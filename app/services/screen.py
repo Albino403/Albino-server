@@ -48,6 +48,7 @@ async def translate_screen(
         target_language,
         mode,
         RetryPolicy.from_settings(svc.settings),
+        frame.previous_texts,
     )
     return ScreenTranslationResponse(
         frame_id=frame_id,

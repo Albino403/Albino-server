@@ -38,11 +38,18 @@ class CountingTranslator:
 
     def __init__(self) -> None:
         self.sent: list[str] = []
+        self.contexts: list[list[str] | None] = []
 
     async def translate(
-        self, texts: list[str], source_language: str, target_language: str, mode: str
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None = None,
     ) -> list[str]:
         self.sent.extend(texts)
+        self.contexts.append(context)
         return [f"[ko] {t}" for t in texts]
 
 
@@ -172,6 +179,8 @@ def test_screen_translations_sends_only_new_texts(client, translator):
         "Options": (True, False),
     }
     assert translator.sent == ["Hello", "Start", "Options"]
+    # 두 번째 화면에서 사라진 "Start" 가 번역 문맥으로 넘어간다 (TRN-04)
+    assert translator.contexts == [None, ["Start"]]
 
 
 def test_logs_skip_and_cache_hits(client, caplog):
