@@ -1,0 +1,75 @@
+"""화면 번역 (OCR + 번역 한 번에). REST /screen-translations 와 WS /stream 이 같이 쓴다."""
+
+import time
+from dataclasses import dataclass
+
+from app.core.config import Settings
+from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTranslationResponse
+from app.services.cache import TranslationCache
+from app.services.frame import recognize_frame
+from app.services.ocr import OcrEngine
+from app.services.session import SessionStore
+from app.services.translation import Translator
+from app.services.translation.service import RetryPolicy, translate_with_cache
+
+
+@dataclass
+class ScreenServices:
+    settings: Settings
+    engine: OcrEngine
+    translator: Translator
+    cache: TranslationCache
+    sessions: SessionStore
+
+
+async def translate_screen(
+    svc: ScreenServices,
+    data: bytes,
+    frame_id: str,
+    session_id: str | None,
+    source_language: str,
+    target_language: str,
+    mode: str,
+    min_confidence: float | None,
+) -> ScreenTranslationResponse:
+    """data 는 형식·크기 검사를 마친 이미지 바이트. 언어 검사도 호출하는 쪽에서 한다."""
+    start = time.perf_counter()
+    frame = await recognize_frame(
+        svc.settings, svc.engine, svc.sessions, data, session_id, min_confidence
+    )
+    # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
+    # 번역은 캐시에서 나오므로 외부 호출은 없다.
+    blocks = frame.blocks
+    results, translate_ms = await translate_with_cache(
+        svc.translator,
+        svc.cache,
+        [b.text for b in blocks],
+        source_language,
+        target_language,
+        mode,
+        RetryPolicy.from_settings(svc.settings),
+    )
+    return ScreenTranslationResponse(
+        frame_id=frame_id,
+        skipped=frame.skipped,
+        image_width=frame.image_width,
+        image_height=frame.image_height,
+        blocks=[
+            ScreenBlock(
+                id=b.id,
+                text=b.text,
+                translated_text=r.text,
+                confidence=b.confidence,
+                bbox=b.bbox,
+                changed=b.changed,
+                cached=r.cached,
+            )
+            for b, r in zip(blocks, results, strict=True)
+        ],
+        timings=ScreenTimings(
+            decode_ms=frame.decode_ms,
+            ocr_ms=frame.ocr_ms,
+            translate_ms=translate_ms,
+            total_ms=int((time.perf_counter() - start) * 1000),
+        ),
+    )

@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from app.api.deps import OcrDep, SessionDep, SettingsDep
 from app.schemas.ocr import OcrResponse, OcrTimings
 from app.services.frame import recognize_frame
+from app.services.image import read_upload
 
 router = APIRouter(tags=["ocr"])
 
@@ -20,7 +21,8 @@ async def ocr(
     source_language: Annotated[str, Form(alias="sourceLanguage")] = "en",
     min_confidence: Annotated[float | None, Form(alias="minConfidence", ge=0, le=1)] = None,
 ) -> OcrResponse:
-    frame = await recognize_frame(settings, engine, sessions, image, session_id, min_confidence)
+    data = await read_upload(image, settings.max_image_bytes)
+    frame = await recognize_frame(settings, engine, sessions, data, session_id, min_confidence)
     return OcrResponse(
         frame_id=frame_id,
         skipped=frame.skipped,

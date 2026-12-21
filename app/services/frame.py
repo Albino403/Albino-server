@@ -1,18 +1,17 @@
-"""캡처 프레임 처리: 업로드 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거 → changed 표시."""
+"""캡처 프레임 처리: 이미지 바이트 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거."""
 
 import asyncio
 import logging
 import time
 from dataclasses import dataclass
 
-from fastapi import UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.common import BBox
 from app.schemas.ocr import OcrBlock
-from app.services.image import decode_image, frame_hash, read_upload
+from app.services.image import decode_image, frame_hash
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore
 
@@ -34,11 +33,11 @@ async def recognize_frame(
     settings: Settings,
     engine: OcrEngine,
     sessions: SessionStore,
-    image: UploadFile,
+    data: bytes,
     session_id: str | None,
     min_confidence: float | None,
 ) -> FrameResult:
-    data = await read_upload(image, settings.max_image_bytes)
+    """data 는 형식·크기 검사를 마친 이미지 바이트 (read_upload 또는 check_image_bytes)."""
     digest = frame_hash(data)
     previous = sessions.get(session_id) if session_id else None
 
