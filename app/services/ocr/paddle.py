@@ -24,23 +24,32 @@ class PaddleOcrEngine:
         det_model: str = "PP-OCRv6_small_det",
         rec_model: str = "PP-OCRv6_small_rec",
         max_side: int = 0,
+        textline_orientation: bool = True,
     ) -> None:
-        """max_side > 0 이면 긴 변을 max_side 로 축소해서 인식한다 (좌표는 원본 기준)."""
+        """max_side > 0 이면 긴 변을 max_side 로 축소해서 인식한다 (좌표는 원본 기준).
+
+        textline_orientation: 글자 줄마다 0/180도 방향을 판별해 뒤집힌 글자도 읽는다 (OCR-08).
+        """
         from paddleocr import PaddleOCR  # 무거운 import 라 생성 시점에만
 
         self.det_model = det_model
         self.rec_model = rec_model
         self.max_side = max_side
+        self.textline_orientation = textline_orientation
         self._lock = threading.Lock()  # Paddle predictor 는 동시 호출에 안전하지 않다
         self._ocr = PaddleOCR(
             text_detection_model_name=det_model,
             text_recognition_model_name=rec_model,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
-            use_textline_orientation=False,
+            use_textline_orientation=textline_orientation,
         )
         logger.info(
-            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s)", det_model, rec_model, max_side
+            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s, orientation=%s)",
+            det_model,
+            rec_model,
+            max_side,
+            textline_orientation,
         )
 
     @property

@@ -22,5 +22,6 @@ def create_ocr_engine(settings: Settings) -> OcrEngine:
             det_model=settings.ocr_det_model,
             rec_model=settings.ocr_rec_model,
             max_side=settings.ocr_max_side,
+            textline_orientation=settings.ocr_textline_orientation,
         )
     return UnavailableOcrEngine(settings.ocr_engine)
