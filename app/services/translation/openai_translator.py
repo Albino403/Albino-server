@@ -48,6 +48,19 @@ def build_instructions(source_language: str, target_language: str, mode: str) ->
     ).strip()
 
 
+def context_messages(context: list[str] | None) -> list[dict]:
+    """직전 문장을 참고용으로만 보낸다 (TRN-04). 번역 대상과 섞이지 않게 따로 둔다."""
+    if not context:
+        return []
+    return [
+        {
+            "role": "system",
+            "content": "Earlier lines on the same screen, for context only. Do not translate "
+            "them or include them in the output: " + json.dumps(context, ensure_ascii=False),
+        }
+    ]
+
+
 class OpenAITranslator:
     provider = "openai"
 
@@ -88,7 +101,12 @@ class OpenAITranslator:
             logger.warning("openai check failed: %s", type(exc).__name__)
 
     async def translate(
-        self, texts: list[str], source_language: str, target_language: str, mode: str
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None = None,
     ) -> list[str]:
         if not texts:
             return []
@@ -103,6 +121,7 @@ class OpenAITranslator:
                         "role": "system",
                         "content": build_instructions(source_language, target_language, mode),
                     },
+                    *context_messages(context),
                     {"role": "user", "content": json.dumps(texts, ensure_ascii=False)},
                 ],
                 response_format=_SCHEMA,
