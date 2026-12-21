@@ -20,6 +20,7 @@ class Translator(Protocol):
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> list[str]:
         """texts 와 같은 순서·길이로 번역 결과를 반환한다.
 
@@ -27,6 +28,8 @@ class Translator(Protocol):
         context: 번역하지 않고 참고만 하는 직전 문장들 (TRN-04). 문맥이 있을 때만 넘어온다.
         terms: 꼭 지킬 용어 번역 {원문: 번역} (세션 고유명사 TRN-07, 사용자 용어집 TRN-08).
                용어가 있을 때만 넘어온다.
+        glossary: 사용자 용어집 전체 {원문: 번역} (TRN-08). 관련 항목은 terms 에도 들어 있다.
+               공급자 용어집 기능으로 강제할 수 있는 번역기(DeepL)만 쓰고, 나머지는 무시해도 된다.
         """
         ...
 
@@ -49,6 +52,7 @@ class TermLearningTranslator(Translator, Protocol):
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> TranslationOutput: ...
 
 
@@ -68,6 +72,7 @@ class UnavailableTranslator:
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> list[str]:
         raise AppError(
             503, "PROVIDER_UNAVAILABLE", f"translator '{self.provider}' is not available"

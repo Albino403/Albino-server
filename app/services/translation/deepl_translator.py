@@ -1,6 +1,10 @@
 """DeepL 번역기. 여러 문장을 한 번의 요청으로 묶어 번역한다 (TRN-01)."""
 
+import asyncio
+import hashlib
+import json
 import logging
+from collections import OrderedDict
 
 import deepl
 from fastapi.concurrency import run_in_threadpool
@@ -35,6 +39,14 @@ _FATAL = (deepl.AuthorizationException, deepl.QuotaExceededException)
 
 logger = logging.getLogger("albino.translation")
 
+# 만든 DeepL 용어집을 내용 지문으로 기억해 다시 쓴다. 넘치면 오래된 것부터 지운다
+MAX_GLOSSARIES = 20
+
+
+def glossary_key(source: str, target: str, glossary: dict[str, str]) -> str:
+    raw = json.dumps([source, target, sorted(glossary.items())], ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
 
 class DeepLTranslator:
     provider = "deepl"
@@ -47,6 +59,8 @@ class DeepLTranslator:
         self._client = client or deepl.DeepLClient(api_key, timeout_s=timeout_s, max_retries=0)
         self.last_usage: dict[str, int] = {}
         self.broken: str | None = None
+        self._glossaries: OrderedDict[str, str] = OrderedDict()  # 지문 → DeepL glossary_id
+        self._glossary_lock = asyncio.Lock()
 
     @property
     def ready(self) -> bool:
@@ -74,19 +88,28 @@ class DeepLTranslator:
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> list[str]:
         if not texts:
             return []
         if self.broken:
             # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
             raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {self.broken}")
+        source = _SOURCE.get(source_language, source_language.upper())
+        target = _TARGET.get(target_language, target_language.upper())
+        extra = {}
+        if glossary:
+            glossary_id = await self._glossary_id(source, target, glossary)
+            if glossary_id:
+                extra["glossary"] = glossary_id
         try:
             results = await run_in_threadpool(
                 self._client.translate_text,
                 texts,
-                source_lang=_SOURCE.get(source_language, source_language.upper()),
-                target_lang=_TARGET.get(target_language, target_language.upper()),
+                source_lang=source,
+                target_lang=target,
                 context=build_context(mode, context, terms),
+                **extra,
             )
         except deepl.DeepLException as exc:
             raise self._fail(exc) from exc
@@ -97,3 +120,38 @@ class DeepLTranslator:
             "billed_characters": sum(r.billed_characters or 0 for r in results),
         }
         return [r.text for r in results]
+
+    async def _glossary_id(self, source: str, target: str, glossary: dict[str, str]) -> str | None:
+        """사용자 용어집을 DeepL 용어집으로 만들어 강제한다 (TRN-08).
+
+        같은 내용이면 다시 만들지 않는다.
+
+        만들기에 실패하면(지원하지 않는 언어 쌍 등) None → context 의 용어 힌트로만 번역한다.
+        """
+        key = glossary_key(source, target, glossary)
+        async with self._glossary_lock:
+            if key in self._glossaries:
+                self._glossaries.move_to_end(key)
+                return self._glossaries[key]
+            try:
+                info = await run_in_threadpool(
+                    self._client.create_glossary,
+                    f"albino-{key}",
+                    source,
+                    # 용어집 언어는 지역 구분 없이 (EN-US → EN)
+                    target.split("-")[0],
+                    glossary,
+                )
+            except deepl.DeepLException as exc:
+                if isinstance(exc, _FATAL):
+                    raise self._fail(exc) from exc
+                logger.warning("deepl glossary create failed: %s", type(exc).__name__)
+                return None
+            self._glossaries[key] = info.glossary_id
+            while len(self._glossaries) > MAX_GLOSSARIES:
+                _, old = self._glossaries.popitem(last=False)
+                try:
+                    await run_in_threadpool(self._client.delete_glossary, old)
+                except deepl.DeepLException:
+                    logger.warning("deepl glossary delete failed")
+            return info.glossary_id

@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -97,13 +99,19 @@ async def _with_retry(
     raise AssertionError("unreachable")
 
 
-def _extra(context: list[str] | None, terms: dict[str, str] | None) -> dict:
-    # 있을 때만 넘긴다 (context·terms 를 모르는 번역기 구현도 그대로 동작)
+def _extra(
+    context: list[str] | None,
+    terms: dict[str, str] | None,
+    glossary: dict[str, str] | None = None,
+) -> dict:
+    # 있을 때만 넘긴다 (context·terms·glossary 를 모르는 번역기 구현도 그대로 동작)
     extra: dict = {}
     if context:
         extra["context"] = context
     if terms:
         extra["terms"] = terms
+    if glossary:
+        extra["glossary"] = glossary
     return extra
 
 
@@ -116,8 +124,9 @@ async def call_translator(
     policy: RetryPolicy,
     context: list[str] | None = None,
     terms: dict[str, str] | None = None,
+    glossary: dict[str, str] | None = None,
 ) -> list[str]:
-    extra = _extra(context, terms)
+    extra = _extra(context, terms, glossary)
     return await _with_retry(
         translator, policy, lambda: translator.translate(texts, source, target, mode, **extra)
     )
@@ -132,14 +141,17 @@ async def call_translator_learning(
     policy: RetryPolicy,
     context: list[str] | None = None,
     terms: dict[str, str] | None = None,
+    glossary: dict[str, str] | None = None,
 ) -> TranslationOutput:
     """고유명사도 알려주는 번역기면 그걸 쓰고, 아니면 번역만 한다 (TRN-07)."""
     learn = getattr(translator, "translate_learning_terms", None)
     if learn is None:
         return TranslationOutput(
-            await call_translator(translator, texts, source, target, mode, policy, context, terms)
+            await call_translator(
+                translator, texts, source, target, mode, policy, context, terms, glossary
+            )
         )
-    extra = _extra(context, terms)
+    extra = _extra(context, terms, glossary)
     return await _with_retry(
         translator, policy, lambda: learn(texts, source, target, mode, **extra)
     )
@@ -159,6 +171,15 @@ def relevant_terms(terms: dict[str, str], texts: list[str]) -> dict[str, str]:
 
 
 # sourceLanguage 로 "auto" 를 주면 문장마다 언어를 판별한다 (OCR-06)
+def glossary_variant(glossary: dict[str, str] | None, text: str) -> str:
+    """이 문장에 쓰인 용어집 항목의 지문 (캐시 키용). 쓰인 항목이 없으면 ""."""
+    used = relevant_terms(glossary or {}, [text])
+    if not used:
+        return ""
+    raw = json.dumps(sorted(used.items()), ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
 AUTO = "auto"
 
 
@@ -179,7 +200,7 @@ async def translate_with_cache(
     policy: RetryPolicy | None = None,
     context: list[str] | None = None,
     memory: TermMemory | None = None,
-    terms: dict[str, str] | None = None,
+    glossary: dict[str, str] | None = None,
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
 
@@ -187,15 +208,19 @@ async def translate_with_cache(
     처음 번역한 결과를 재사용한다 (넣으면 대화가 이어질 때마다 캐시가 거의 안 맞는다).
 
     memory: 세션 고유명사 기억. 있으면 기억한 번역을 지키게 하고 새로 나온 고유명사를 기억한다.
-    terms: 꼭 지킬 용어 (사용자 용어집 등). memory 보다 우선한다.
+    glossary: 사용자 용어집 (TRN-08). memory 보다 우선한다. 용어집 단어가 들어간 문장은
+              용어집 내용별로 따로 캐시한다 (다른 용어집으로 번역한 결과를 재사용하지 않게).
 
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
     results: list[TranslatedText | None] = [None] * len(texts)
     misses: dict[str, list[int]] = {}
 
+    def key(text: str):
+        return cache.key(text, source, target, mode, glossary_variant(glossary, text))
+
     for i, text in enumerate(texts):
-        hit = cache.get(cache.key(text, source, target, mode))
+        hit = cache.get(key(text))
         if hit is not None:
             results[i] = TranslatedText(hit, cached=True)
         else:
@@ -204,9 +229,9 @@ async def translate_with_cache(
     start = time.perf_counter()
     if misses:
         unique = list(misses)
-        known = {**(memory.get() if memory else {}), **(terms or {})}
+        known = {**(memory.get() if memory else {}), **(glossary or {})}
         args = (translator, unique, source, target, mode, policy or RetryPolicy())
-        extra = (trim_context(context), relevant_terms(known, unique))
+        extra = (trim_context(context), relevant_terms(known, unique), glossary or None)
         if memory is not None:
             output = await call_translator_learning(*args, *extra)
             memory.add(output.new_terms)
@@ -214,7 +239,7 @@ async def translate_with_cache(
         else:
             translated = await call_translator(*args, *extra)
         for text, out in zip(unique, translated, strict=True):
-            cache.set(cache.key(text, source, target, mode), out)
+            cache.set(key(text), out)
             for i in misses[text]:
                 results[i] = TranslatedText(out, cached=False)
     translate_ms = int((time.perf_counter() - start) * 1000)
@@ -244,7 +269,7 @@ async def translate_auto(
     policy: RetryPolicy | None = None,
     context: list[str] | None = None,
     memory: TermMemory | None = None,
-    terms: dict[str, str] | None = None,
+    glossary: dict[str, str] | None = None,
 ) -> tuple[list[TranslatedText], int]:
     """sourceLanguage=auto: 판별한 언어별로 묶어 번역한다 (OCR-06).
 
@@ -273,7 +298,7 @@ async def translate_auto(
             policy,
             context,
             memory,
-            terms,
+            glossary,
         )
         total_ms += ms
         for i, r in zip(idxs, out, strict=True):

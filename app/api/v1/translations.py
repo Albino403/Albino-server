@@ -37,6 +37,7 @@ async def translations(
     texts = [item.text for item in body.items]
     policy = RetryPolicy.from_settings(settings)
     memory = SessionTerms(sessions, body.session_id) if body.session_id else None
+    glossary = {entry.source: entry.target for entry in body.glossary}
     if body.source_language == AUTO:
         results, translate_ms = await translate_auto(
             translator,
@@ -49,6 +50,7 @@ async def translations(
             policy,
             body.context,
             memory,
+            glossary,
         )
     else:
         results, translate_ms = await translate_with_cache(
@@ -61,6 +63,7 @@ async def translations(
             policy,
             body.context,
             memory,
+            glossary,
         )
     return TranslationResponse(
         request_id=body.request_id,
