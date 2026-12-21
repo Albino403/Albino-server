@@ -1,5 +1,6 @@
 """캡처 프레임 처리: 업로드 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거 → changed 표시."""
 
+import logging
 import time
 from dataclasses import dataclass
 
@@ -12,6 +13,8 @@ from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash, read_upload
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore
+
+logger = logging.getLogger("albino.frame")
 
 
 @dataclass
@@ -40,6 +43,7 @@ async def recognize_frame(
     # OCR-05: 직전 프레임과 같은 이미지면 디코딩·OCR 생략
     if session_id and previous and previous.frame_hash == digest:
         sessions.touch(session_id)
+        logger.info("ocr skipped: same frame (session=%s)", session_id)
         return FrameResult(
             skipped=True,
             image_width=previous.image_width,
@@ -69,6 +73,14 @@ async def recognize_frame(
     ]
 
     if session_id:
+        changed = sum(b.changed for b in blocks)
+        logger.info(
+            "ocr done: %d blocks, %d changed, %dms (session=%s)",
+            len(blocks),
+            changed,
+            ocr_ms,
+            session_id,
+        )
         sessions.update(session_id, digest, decoded.width, decoded.height, blocks)
     return FrameResult(
         skipped=False,
