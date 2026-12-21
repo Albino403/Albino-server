@@ -222,6 +222,11 @@ class AudioStreamHandler:
                 SessionTerms(self.svc.sessions, cfg.session_id) if cfg.session_id else None,
             )
             translated = results[0].text
+            if results[0].error:
+                # 이 문장만 번역 실패 (ERR-03). 원문 자막은 그대로 보낸다
+                await self.send_error(
+                    AppError(503, results[0].error, "translation failed"), final.segment_id
+                )
         except AppError as exc:
             # 번역이 실패해도 원문 자막은 보낸다 (앱은 원문만 표시)
             await self.send_error(exc, final.segment_id)

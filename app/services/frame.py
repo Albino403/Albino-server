@@ -14,6 +14,7 @@ from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
 from app.services.language import detect_language
 from app.services.ocr import OcrEngine
+from app.services.ocr.geometry import bbox_polygon
 from app.services.session import SessionStore
 
 logger = logging.getLogger("albino.frame")
@@ -82,6 +83,8 @@ async def recognize_frame(
             bbox=BBox(x=line.bbox[0], y=line.bbox[1], width=line.bbox[2], height=line.bbox[3]),
             changed=line.text not in previous_texts,
             language=detect_language(line.text),
+            polygon=[list(p) for p in (line.polygon or bbox_polygon(line.bbox))],
+            angle=line.angle,
         )
         for i, line in enumerate((ln for ln in lines if ln.confidence >= threshold), start=1)
     ]

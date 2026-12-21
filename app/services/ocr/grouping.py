@@ -1,6 +1,10 @@
 """같은 줄의 인접한 단어 상자를 문장 단위로 묶는다. (OCR-03)"""
 
 from app.services.ocr.base import OcrLine
+from app.services.ocr.geometry import bbox_polygon, merge_polygons, normalize_angle
+
+# 기울기가 이만큼(도) 넘게 다르면 같은 줄로 묶지 않는다 (OCR-08)
+MAX_ANGLE_DIFF = 10.0
 
 
 def _vertical_overlap(a: OcrLine, b: OcrLine) -> float:
@@ -19,11 +23,21 @@ def _merge(group: list[OcrLine]) -> OcrLine:
     y1 = max(ln.bbox[1] + ln.bbox[3] for ln in group)
     total = sum(len(ln.text) for ln in group) or 1
     confidence = sum(ln.confidence * len(ln.text) for ln in group) / total
+    polygon = None
+    angle = group[0].angle
+    if any(ln.polygon for ln in group):
+        polygon = merge_polygons([ln.polygon or bbox_polygon(ln.bbox) for ln in group], angle)
     return OcrLine(
         text=" ".join(ln.text for ln in group),
         confidence=confidence,
         bbox=(x0, y0, x1 - x0, y1 - y0),
+        polygon=polygon,
+        angle=angle,
     )
+
+
+def _same_direction(a: OcrLine, b: OcrLine) -> bool:
+    return abs(normalize_angle(a.angle - b.angle)) <= MAX_ANGLE_DIFF
 
 
 def group_lines(
@@ -41,7 +55,11 @@ def group_lines(
             last = group[-1]
             gap = line.bbox[0] - (last.bbox[0] + last.bbox[2])
             limit = max(height, last.bbox[3]) * max_gap_ratio
-            if _vertical_overlap(last, line) >= min_overlap and -0.3 * height <= gap <= limit:
+            if (
+                _same_direction(last, line)
+                and _vertical_overlap(last, line) >= min_overlap
+                and -0.3 * height <= gap <= limit
+            ):
                 group.append(line)
                 break
         else:
