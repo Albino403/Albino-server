@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, UploadFile
 
-from app.api.deps import CacheDep, OcrDep, SessionDep, SettingsDep, TranslatorDep
+from app.api.deps import CacheDep, OcrDep, SessionDep, SettingsDep, SubtitleDep, TranslatorDep
 from app.schemas.common import error_responses
 from app.schemas.screen_translation import ScreenTranslationResponse
 from app.schemas.translation import TranslationMode
@@ -24,6 +24,7 @@ async def screen_translations(
     translator: TranslatorDep,
     cache: CacheDep,
     sessions: SessionDep,
+    subtitles: SubtitleDep,
     image: Annotated[UploadFile, File(description="PNG 또는 JPEG")],
     frame_id: Annotated[str, Form(alias="frameId")],
     target_language: Annotated[str, Form(alias="targetLanguage")],
@@ -34,7 +35,7 @@ async def screen_translations(
 ) -> ScreenTranslationResponse:
     validate_languages(settings, source_language, target_language)
     data = await read_upload(image, settings.max_image_bytes)
-    svc = ScreenServices(settings, engine, translator, cache, sessions)
+    svc = ScreenServices(settings, engine, translator, cache, sessions, subtitles)
     return await translate_screen(
         svc,
         data,

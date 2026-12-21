@@ -16,6 +16,7 @@ from app.services.ocr import create_ocr_engine
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
 from app.services.stt import create_speech_recognizer
+from app.services.subtitles import SubtitleHub
 from app.services.translation import create_translator
 
 logger = logging.getLogger("albino")
@@ -54,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
     app.state.session_store = SessionStore(settings.session_ttl_seconds)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.subtitle_hub = SubtitleHub(ttl_seconds=settings.session_ttl_seconds)
     logger.info(
         "started (mock_mode=%s, ocr=%s, translator=%s, stt=%s)",
         settings.mock_mode,
