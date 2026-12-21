@@ -1,11 +1,17 @@
 """OpenAI 번역기. 문장 묶음을 JSON 배열로 보내고, 같은 길이의 JSON 배열로 받는다 (TRN-01)."""
 
 import json
+import logging
 
 import openai
 from openai import AsyncOpenAI
 
 from app.core.errors import AppError
+
+# 재시도해도 낫지 않는 오류 (키 오류, 권한 없음, 없는 모델). 서버를 다시 켤 때까지 ready=False
+_FATAL = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
+
+logger = logging.getLogger("albino.translation")
 
 _LANG_NAMES = {"en": "English", "ko": "Korean"}
 
@@ -59,10 +65,27 @@ class OpenAITranslator:
         self.model = model
         self._client = client or AsyncOpenAI(api_key=api_key, timeout=timeout_s, max_retries=0)
         self.last_usage: dict[str, int] = {}
+        self.broken: str | None = None
 
     @property
     def ready(self) -> bool:
-        return True
+        return self.broken is None
+
+    def _fail(self, exc: Exception) -> AppError:
+        if isinstance(exc, openai.APITimeoutError):
+            return AppError(504, "TIMEOUT", "openai: timeout")
+        if isinstance(exc, _FATAL):
+            self.broken = type(exc).__name__
+            logger.error("openai disabled: %s", self.broken)
+        return AppError(503, "PROVIDER_UNAVAILABLE", f"openai: {type(exc).__name__}")
+
+    async def check(self) -> None:
+        """시작할 때 키와 모델 이름 확인 (번역 비용 없음). 키·모델 오류면 ready=False."""
+        try:
+            await self._client.models.retrieve(self.model)
+        except openai.OpenAIError as exc:
+            self._fail(exc)
+            logger.warning("openai check failed: %s", type(exc).__name__)
 
     async def translate(
         self, texts: list[str], source_language: str, target_language: str, mode: str
@@ -81,10 +104,8 @@ class OpenAITranslator:
                 ],
                 response_format=_SCHEMA,
             )
-        except openai.APITimeoutError as exc:
-            raise AppError(504, "TIMEOUT", "openai: timeout") from exc
         except openai.OpenAIError as exc:
-            raise AppError(503, "PROVIDER_UNAVAILABLE", f"openai: {exc}") from exc
+            raise self._fail(exc) from exc
 
         usage = getattr(response, "usage", None)
         self.last_usage = {
