@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.services.cache import TranslationCache
 from app.services.ocr import create_ocr_engine
+from app.services.session import SessionStore
 from app.services.translation import create_translator
 
 logger = logging.getLogger("albino")
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
     app.state.translator = create_translator(settings)
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
+    app.state.session_store = SessionStore(settings.session_ttl_seconds)
     logger.info(
         "started (mock_mode=%s, ocr=%s, translator=%s)",
         settings.mock_mode,
