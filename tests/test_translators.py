@@ -28,7 +28,7 @@ class FakeDeepL:
         self.calls = []
         self.error = error
 
-    def translate_text(self, text, source_lang=None, target_lang=None):
+    def translate_text(self, text, source_lang=None, target_lang=None, context=None):
         self.calls.append((list(text), source_lang, target_lang))
         if self.error:
             raise self.error

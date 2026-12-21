@@ -37,6 +37,7 @@ async def translations(
         body.target_language,
         body.mode,
         RetryPolicy.from_settings(settings),
+        body.context,
     )
     return TranslationResponse(
         request_id=body.request_id,
