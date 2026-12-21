@@ -11,6 +11,8 @@ class ScreenBlock(CamelModel):
     cached: bool = False
     # 판별한 원본 언어 (OCR-06). sourceLanguage=auto 면 지원 언어가 아닌 문장은 번역하지 않는다
     language: str | None = None
+    # 이 문장만 번역에 실패하면 오류 코드 (translatedText 는 null, 앱은 원문 유지) (ERR-03)
+    error: str | None = None
 
 
 class ScreenTimings(CamelModel):
