@@ -1,0 +1,102 @@
+"""OpenAI 번역기. 문장 묶음을 JSON 배열로 보내고, 같은 길이의 JSON 배열로 받는다 (TRN-01)."""
+
+import json
+
+import openai
+from openai import AsyncOpenAI
+
+from app.core.errors import AppError
+
+_LANG_NAMES = {"en": "English", "ko": "Korean"}
+
+_MODE_HINTS = {
+    "general": "",
+    "game": "The text comes from a video game UI or dialogue. Keep it short and natural.",
+    "education": "The text comes from educational material. Prefer clear, standard wording.",
+}
+
+_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "translations",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"translations": {"type": "array", "items": {"type": "string"}}},
+            "required": ["translations"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def build_instructions(source_language: str, target_language: str, mode: str) -> str:
+    src = _LANG_NAMES.get(source_language, source_language)
+    tgt = _LANG_NAMES.get(target_language, target_language)
+    return (
+        f"Translate each {src} string in the user's JSON array into natural {tgt}. "
+        "The strings are text captured from a screen (menus, signs, dialogue, subtitles). "
+        'Return JSON {"translations": [...]} with exactly one translation per input string, '
+        "in the same order. Do not merge, split, explain, or add quotes. "
+        "Keep proper nouns consistent. " + _MODE_HINTS.get(mode, "")
+    ).strip()
+
+
+class OpenAITranslator:
+    provider = "openai"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        timeout_s: float = 15.0,
+        client: object | None = None,
+    ) -> None:
+        """client 는 테스트에서 가짜를 넣을 때만 쓴다."""
+        self.model = model
+        self._client = client or AsyncOpenAI(api_key=api_key, timeout=timeout_s, max_retries=2)
+        self.last_usage: dict[str, int] = {}
+
+    @property
+    def ready(self) -> bool:
+        return True
+
+    async def translate(
+        self, texts: list[str], source_language: str, target_language: str, mode: str
+    ) -> list[str]:
+        if not texts:
+            return []
+        try:
+            response = await self._client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": build_instructions(source_language, target_language, mode),
+                    },
+                    {"role": "user", "content": json.dumps(texts, ensure_ascii=False)},
+                ],
+                response_format=_SCHEMA,
+            )
+        except openai.APITimeoutError as exc:
+            raise AppError(504, "TIMEOUT", "openai: timeout") from exc
+        except openai.OpenAIError as exc:
+            raise AppError(503, "PROVIDER_UNAVAILABLE", f"openai: {exc}") from exc
+
+        usage = getattr(response, "usage", None)
+        self.last_usage = {
+            "input_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+            "output_tokens": getattr(usage, "completion_tokens", 0) or 0,
+        }
+
+        try:
+            translations = json.loads(response.choices[0].message.content)["translations"]
+        except (TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise AppError(503, "PROVIDER_UNAVAILABLE", "openai: invalid response") from exc
+        if len(translations) != len(texts) or not all(isinstance(t, str) for t in translations):
+            raise AppError(
+                503,
+                "PROVIDER_UNAVAILABLE",
+                f"openai: expected {len(texts)} translations, got {len(translations)}",
+            )
+        return translations

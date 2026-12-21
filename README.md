@@ -134,10 +134,10 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 app/
   api/v1/        엔드포인트
   services/ocr/  OCR 엔진 (PaddleOCR, Mock)
-  services/translation/  번역기 (DeepL·OpenAI 예정, Mock) + 캐시
+  services/translation/  번역기 (DeepL·OpenAI 어댑터, Mock) + 캐시
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
+scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
