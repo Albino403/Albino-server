@@ -7,6 +7,7 @@ import openai
 from openai import AsyncOpenAI
 
 from app.core.errors import AppError
+from app.services.translation.base import TranslationOutput
 
 # 재시도해도 낫지 않는 오류 (키 오류, 권한 없음, 없는 모델). 서버를 다시 켤 때까지 ready=False
 _FATAL = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
@@ -35,6 +36,40 @@ _SCHEMA = {
     },
 }
 
+# 고유명사도 함께 받는 스키마 (세션 용어 기억, TRN-07)
+_SCHEMA_WITH_TERMS = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "translations_with_terms",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "translations": {"type": "array", "items": {"type": "string"}},
+                "terms": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "source": {"type": "string"},
+                            "target": {"type": "string"},
+                        },
+                        "required": ["source", "target"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["translations", "terms"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+_TERMS_INSTRUCTION = (
+    'Also list in "terms" every proper noun (names of people, places, items, skills) '
+    "you translated, with its translation exactly as used."
+)
+
 
 def build_instructions(source_language: str, target_language: str, mode: str) -> str:
     src = _LANG_NAMES.get(source_language, source_language)
@@ -57,6 +92,19 @@ def context_messages(context: list[str] | None) -> list[dict]:
             "role": "system",
             "content": "Earlier lines on the same screen, for context only. Do not translate "
             "them or include them in the output: " + json.dumps(context, ensure_ascii=False),
+        }
+    ]
+
+
+def terms_messages(terms: dict[str, str] | None) -> list[dict]:
+    """반드시 지킬 용어 번역 (세션 고유명사, 사용자 용어집)."""
+    if not terms:
+        return []
+    return [
+        {
+            "role": "system",
+            "content": "Always translate these terms exactly like this: "
+            + json.dumps(terms, ensure_ascii=False),
         }
     ]
 
@@ -107,9 +155,38 @@ class OpenAITranslator:
         target_language: str,
         mode: str,
         context: list[str] | None = None,
+        terms: dict[str, str] | None = None,
     ) -> list[str]:
+        out = await self._complete(
+            texts, source_language, target_language, mode, context, terms, learn=False
+        )
+        return out.texts
+
+    async def translate_learning_terms(
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None = None,
+        terms: dict[str, str] | None = None,
+    ) -> TranslationOutput:
+        return await self._complete(
+            texts, source_language, target_language, mode, context, terms, learn=True
+        )
+
+    async def _complete(
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None,
+        terms: dict[str, str] | None,
+        learn: bool,
+    ) -> TranslationOutput:
         if not texts:
-            return []
+            return TranslationOutput([])
         if self.broken:
             # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
             raise AppError(503, "PROVIDER_UNAVAILABLE", f"openai: {self.broken}")
@@ -119,12 +196,14 @@ class OpenAITranslator:
                 messages=[
                     {
                         "role": "system",
-                        "content": build_instructions(source_language, target_language, mode),
+                        "content": build_instructions(source_language, target_language, mode)
+                        + (" " + _TERMS_INSTRUCTION if learn else ""),
                     },
+                    *terms_messages(terms),
                     *context_messages(context),
                     {"role": "user", "content": json.dumps(texts, ensure_ascii=False)},
                 ],
-                response_format=_SCHEMA,
+                response_format=_SCHEMA_WITH_TERMS if learn else _SCHEMA,
             )
         except openai.OpenAIError as exc:
             raise self._fail(exc) from exc
@@ -136,7 +215,8 @@ class OpenAITranslator:
         }
 
         try:
-            translations = json.loads(response.choices[0].message.content)["translations"]
+            body = json.loads(response.choices[0].message.content)
+            translations = body["translations"]
         except (TypeError, KeyError, json.JSONDecodeError) as exc:
             raise AppError(503, "PROVIDER_UNAVAILABLE", "openai: invalid response") from exc
         if len(translations) != len(texts) or not all(isinstance(t, str) for t in translations):
@@ -145,4 +225,9 @@ class OpenAITranslator:
                 "PROVIDER_UNAVAILABLE",
                 f"openai: expected {len(texts)} translations, got {len(translations)}",
             )
-        return translations
+        new_terms = {}
+        if learn:
+            for item in body.get("terms") or []:
+                if isinstance(item, dict) and item.get("source") and item.get("target"):
+                    new_terms[str(item["source"])] = str(item["target"])
+        return TranslationOutput(translations, new_terms)

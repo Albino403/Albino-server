@@ -1,12 +1,16 @@
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Protocol, TypeVar
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
-from app.services.translation.base import Translator
+from app.services.translation.base import TranslationOutput, Translator
+
+T = TypeVar("T")
 
 logger = logging.getLogger("albino.translation")
 
@@ -55,31 +59,20 @@ class RetryPolicy:
         )
 
 
-async def call_translator(
-    translator: Translator,
-    texts: list[str],
-    source: str,
-    target: str,
-    mode: str,
-    policy: RetryPolicy,
-    context: list[str] | None = None,
-) -> list[str]:
-    """제한 시간을 두고 번역기를 부르고, 일시 오류면 base, base*2, ... 만큼 쉬고 재시도한다.
+async def _with_retry(
+    translator: Translator, policy: RetryPolicy, call: Callable[[], Awaitable[T]]
+) -> T:
+    """제한 시간을 두고 call 을 부르고, 일시 오류면 base, base*2, ... 만큼 쉬고 재시도한다.
 
     끝까지 실패하면 마지막 오류(503 PROVIDER_UNAVAILABLE 또는 504 TIMEOUT)를 던진다.
     설정이 안 된 번역기(ready=False)는 재시도하지 않는다.
     """
-    # 문맥이 있을 때만 넘긴다 (context 를 모르는 번역기 구현도 그대로 동작)
-    extra = {"context": context} if context else {}
     if not translator.ready:
-        return await translator.translate(texts, source, target, mode, **extra)
+        return await call()
 
     for attempt in range(policy.max_retries + 1):
         try:
-            return await asyncio.wait_for(
-                translator.translate(texts, source, target, mode, **extra),
-                policy.timeout_seconds,
-            )
+            return await asyncio.wait_for(call(), policy.timeout_seconds)
         except TimeoutError:
             error = AppError(
                 504, "TIMEOUT", f"translation took longer than {policy.timeout_seconds}s"
@@ -104,6 +97,67 @@ async def call_translator(
     raise AssertionError("unreachable")
 
 
+def _extra(context: list[str] | None, terms: dict[str, str] | None) -> dict:
+    # 있을 때만 넘긴다 (context·terms 를 모르는 번역기 구현도 그대로 동작)
+    extra: dict = {}
+    if context:
+        extra["context"] = context
+    if terms:
+        extra["terms"] = terms
+    return extra
+
+
+async def call_translator(
+    translator: Translator,
+    texts: list[str],
+    source: str,
+    target: str,
+    mode: str,
+    policy: RetryPolicy,
+    context: list[str] | None = None,
+    terms: dict[str, str] | None = None,
+) -> list[str]:
+    extra = _extra(context, terms)
+    return await _with_retry(
+        translator, policy, lambda: translator.translate(texts, source, target, mode, **extra)
+    )
+
+
+async def call_translator_learning(
+    translator: Translator,
+    texts: list[str],
+    source: str,
+    target: str,
+    mode: str,
+    policy: RetryPolicy,
+    context: list[str] | None = None,
+    terms: dict[str, str] | None = None,
+) -> TranslationOutput:
+    """고유명사도 알려주는 번역기면 그걸 쓰고, 아니면 번역만 한다 (TRN-07)."""
+    learn = getattr(translator, "translate_learning_terms", None)
+    if learn is None:
+        return TranslationOutput(
+            await call_translator(translator, texts, source, target, mode, policy, context, terms)
+        )
+    extra = _extra(context, terms)
+    return await _with_retry(
+        translator, policy, lambda: learn(texts, source, target, mode, **extra)
+    )
+
+
+class TermMemory(Protocol):
+    """세션 고유명사 기억 (SessionTerms). 테스트에서는 dict 로 흉내 낸다."""
+
+    def get(self) -> dict[str, str]: ...
+
+    def add(self, terms: dict[str, str]) -> None: ...
+
+
+def relevant_terms(terms: dict[str, str], texts: list[str]) -> dict[str, str]:
+    """번역할 문장에 실제로 나오는 용어만 (프롬프트를 짧게)."""
+    return {k: v for k, v in terms.items() if any(k in t for t in texts)}
+
+
 def validate_languages(settings: Settings, source: str, target: str) -> None:
     if source not in settings.supported_source_languages:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported source language: {source}")
@@ -120,11 +174,16 @@ async def translate_with_cache(
     mode: str,
     policy: RetryPolicy | None = None,
     context: list[str] | None = None,
+    memory: TermMemory | None = None,
+    terms: dict[str, str] | None = None,
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
 
     context(직전 문장)는 번역 품질용 참고라 캐시 키에 넣지 않는다. 같은 문장은 문맥이 달라도
     처음 번역한 결과를 재사용한다 (넣으면 대화가 이어질 때마다 캐시가 거의 안 맞는다).
+
+    memory: 세션 고유명사 기억. 있으면 기억한 번역을 지키게 하고 새로 나온 고유명사를 기억한다.
+    terms: 꼭 지킬 용어 (사용자 용어집 등). memory 보다 우선한다.
 
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
@@ -141,15 +200,15 @@ async def translate_with_cache(
     start = time.perf_counter()
     if misses:
         unique = list(misses)
-        translated = await call_translator(
-            translator,
-            unique,
-            source,
-            target,
-            mode,
-            policy or RetryPolicy(),
-            trim_context(context),
-        )
+        known = {**(memory.get() if memory else {}), **(terms or {})}
+        args = (translator, unique, source, target, mode, policy or RetryPolicy())
+        extra = (trim_context(context), relevant_terms(known, unique))
+        if memory is not None:
+            output = await call_translator_learning(*args, *extra)
+            memory.add(output.new_terms)
+            translated = output.texts
+        else:
+            translated = await call_translator(*args, *extra)
         for text, out in zip(unique, translated, strict=True):
             cache.set(cache.key(text, source, target, mode), out)
             for i in misses[text]:

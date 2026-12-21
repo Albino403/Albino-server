@@ -20,6 +20,7 @@ class MockTranslator:
         target_language: str,
         mode: str,
         context: list[str] | None = None,
+        terms: dict[str, str] | None = None,
     ) -> list[str]:
-        # 고정 응답이라 mode·context 는 쓰지 않는다 (Flutter 연동용 계약)
+        # 고정 응답이라 mode·context·terms 는 쓰지 않는다 (Flutter 연동용 계약)
         return [_FIXED.get(t, t) for t in texts]

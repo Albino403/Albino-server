@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import CacheDep, SettingsDep, TranslatorDep
+from app.api.deps import CacheDep, SessionDep, SettingsDep, TranslatorDep
 from app.schemas.common import error_responses
 from app.schemas.translation import (
     TranslationItemOut,
@@ -8,6 +8,7 @@ from app.schemas.translation import (
     TranslationResponse,
     TranslationTimings,
 )
+from app.services.session import SessionTerms
 from app.services.translation.service import (
     RetryPolicy,
     translate_with_cache,
@@ -27,6 +28,7 @@ async def translations(
     settings: SettingsDep,
     translator: TranslatorDep,
     cache: CacheDep,
+    sessions: SessionDep,
 ) -> TranslationResponse:
     validate_languages(settings, body.source_language, body.target_language)
     results, translate_ms = await translate_with_cache(
@@ -38,6 +40,7 @@ async def translations(
         body.mode,
         RetryPolicy.from_settings(settings),
         body.context,
+        SessionTerms(sessions, body.session_id) if body.session_id else None,
     )
     return TranslationResponse(
         request_id=body.request_id,

@@ -8,7 +8,7 @@ from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTra
 from app.services.cache import TranslationCache
 from app.services.frame import recognize_frame
 from app.services.ocr import OcrEngine
-from app.services.session import SessionStore
+from app.services.session import SessionStore, SessionTerms
 from app.services.translation import Translator
 from app.services.translation.service import RetryPolicy, translate_with_cache
 
@@ -49,6 +49,8 @@ async def translate_screen(
         mode,
         RetryPolicy.from_settings(svc.settings),
         frame.previous_texts,
+        # 세션이 있으면 고유명사 번역을 세션 안에서 일관되게 (TRN-07)
+        SessionTerms(svc.sessions, session_id) if session_id else None,
     )
     return ScreenTranslationResponse(
         frame_id=frame_id,
