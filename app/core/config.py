@@ -28,6 +28,17 @@ class Settings(BaseSettings):
     max_image_bytes: int = 5 * 1024 * 1024
     ocr_min_confidence: float = 0.5
     translation_cache_size: int = 5000
+    # 마지막 요청 후 이 시간(초)이 지난 세션은 삭제 (NFR-07)
+    session_ttl_seconds: int = 600
+
+    # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
+    rate_limit_per_minute: int = 120
+    # OCR 한 프레임 제한 시간 (504 TIMEOUT)
+    ocr_timeout_seconds: float = 5.0
+    # 번역기 호출 1회 제한 시간. 일시 오류(503·504)는 base, base*2, ... 만큼 쉬고 재시도
+    translation_timeout_seconds: float = 2.0
+    translation_max_retries: int = 2
+    translation_retry_base_seconds: float = 0.2
 
     supported_source_languages: tuple[str, ...] = ("en",)
     supported_target_languages: tuple[str, ...] = ("ko",)

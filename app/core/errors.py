@@ -7,11 +7,27 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class AppError(Exception):
-    def __init__(self, status_code: int, code: str, message: str) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
+        # 예: 429 의 Retry-After
+        self.headers = headers
+
+
+# pydantic 오류 종류 중 "너무 많음·너무 김"
+TOO_LARGE_TYPES = {"too_long", "string_too_long"}
+
+
+def _loc(error: dict) -> str:
+    return ".".join(str(p) for p in error.get("loc", []) if p not in ("body", "query"))
 
 
 def error_body(code: str, message: str) -> dict:
@@ -21,12 +37,25 @@ def error_body(code: str, message: str) -> dict:
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message))
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=error_body(exc.code, exc.message),
+            headers=exc.headers,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        first = exc.errors()[0] if exc.errors() else {}
-        loc = ".".join(str(p) for p in first.get("loc", []) if p not in ("body", "query"))
+        errors = exc.errors()
+        # 개수·길이 상한 초과(items 50개, text 1,000자)는 명세대로 413
+        too_large = [e for e in errors if e.get("type") in TOO_LARGE_TYPES]
+        if too_large:
+            loc = _loc(too_large[0])
+            return JSONResponse(
+                status_code=413,
+                content=error_body("PAYLOAD_TOO_LARGE", f"{loc}: {too_large[0].get('msg')}"),
+            )
+        first = errors[0] if errors else {}
+        loc = _loc(first)
         message = f"{loc}: {first.get('msg', 'invalid request')}" if loc else "invalid request"
         return JSONResponse(status_code=400, content=error_body("INVALID_REQUEST", message))
 

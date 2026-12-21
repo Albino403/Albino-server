@@ -49,7 +49,7 @@ sequenceDiagram
 | 문자·좌표 인식 | 캡처 이미지에서 영어 문장, 신뢰도, 위치(bbox) 추출 | ✅ PaddleOCR 연동 ([#1](https://github.com/Albino403/Albino-server/issues/1)) |
 | 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
 | 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | 🚧 번역기 선정 중 ([#3](https://github.com/Albino403/Albino-server/issues/3), [#4](https://github.com/Albino403/Albino-server/issues/4)) |
-| 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 | 📋 [#5](https://github.com/Albino403/Albino-server/issues/5) |
+| 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 (`sessionId` 필요, 10분 미사용 시 세션 삭제) | ✅ [#5](https://github.com/Albino403/Albino-server/issues/5) |
 | Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기 | 📋 P1 |
 | 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
@@ -89,7 +89,7 @@ Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전
 | POST | `/ocr` | 이미지 → 문장, 신뢰도, bbox |
 | POST | `/translations` | 문장 묶음 번역 |
 | POST | `/screen-translations` | OCR + 번역을 한 번에 |
-| DELETE | `/sessions/{sessionId}` | 번역 세션 종료 |
+| DELETE | `/sessions/{sessionId}` | 번역 세션 종료 (직전 프레임 기록 삭제) |
 
 <details>
 <summary>응답 예시 — <code>POST /screen-translations</code></summary>
@@ -112,8 +112,25 @@ Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전
 }
 ```
 
-오류는 `{"error": {"code": "PAYLOAD_TOO_LARGE", "message": "..."}}` 형식으로 반환합니다.
 </details>
+
+### 오류
+
+모든 오류는 `{"error": {"code": "PAYLOAD_TOO_LARGE", "message": "..."}}` 형식입니다.
+
+| 상태 | 코드 | 언제 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
+| 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
+| 413 | `PAYLOAD_TOO_LARGE` | 이미지 5MB 초과, 번역 문장 50개 또는 1,000자 초과 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | PNG·JPEG 가 아님 |
+| 422 | `IMAGE_DECODE_FAILED` | 이미지를 읽을 수 없음 |
+| 429 | `RATE_LIMITED` | IP 당 분당 120회 초과 (`Retry-After` 헤더로 대기 초 안내, `/health` 제외) |
+| 500 | `INTERNAL_ERROR` | 서버 내부 오류 |
+| 503 | `OCR_UNAVAILABLE` / `PROVIDER_UNAVAILABLE` | OCR 엔진·번역기 사용 불가 (번역은 0.2s → 0.4s 로 2회 재시도 후) |
+| 504 | `TIMEOUT` | OCR 5초, 번역 호출 2초 초과 (번역은 재시도 후) |
+
+제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 
 ## 빠른 시작
 
@@ -135,6 +152,9 @@ app/
   api/v1/        엔드포인트
   services/ocr/  OCR 엔진 (PaddleOCR, Mock)
   services/translation/  번역기 (DeepL·OpenAI 어댑터, Mock) + 캐시
+  services/frame.py      프레임 처리 (중복 화면 건너뛰기, 바뀐 문장 표시)
+  services/session.py    세션별 직전 프레임 기록 (메모리, TTL)
+  services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 검증
@@ -145,6 +165,7 @@ tests/           테스트
 ## 개발 방식
 
 - 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **CI 통과** 후에만 머지됩니다 (승인은 필수 아님).
+- PR 안의 커밋은 작업 단위별로 나누고(`feat:`, `test:`, `docs:` …), merge commit 으로 머지해 커밋을 그대로 남깁니다.
 - 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트). CI 도 PR 마다 같은 검사를 Ubuntu·Windows 에서 실행합니다.
 - 코드 규칙과 작업 흐름은 [AGENTS.md](AGENTS.md) 에 정리되어 있으며, AI 코딩 에이전트(Claude Code 등)도 같은 규칙을 따릅니다.
   Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있고,

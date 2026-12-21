@@ -7,7 +7,11 @@ from app.schemas.translation import (
     TranslationResponse,
     TranslationTimings,
 )
-from app.services.translation.service import translate_with_cache, validate_languages
+from app.services.translation.service import (
+    RetryPolicy,
+    translate_with_cache,
+    validate_languages,
+)
 
 router = APIRouter(tags=["translations"])
 
@@ -27,6 +31,7 @@ async def translations(
         body.source_language,
         body.target_language,
         body.mode,
+        RetryPolicy.from_settings(settings),
     )
     return TranslationResponse(
         request_id=body.request_id,
