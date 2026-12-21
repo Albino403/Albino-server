@@ -7,7 +7,11 @@ from app.api.deps import CacheDep, OcrDep, SessionDep, SettingsDep, TranslatorDe
 from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTranslationResponse
 from app.schemas.translation import TranslationMode
 from app.services.frame import recognize_frame
-from app.services.translation.service import translate_with_cache, validate_languages
+from app.services.translation.service import (
+    RetryPolicy,
+    translate_with_cache,
+    validate_languages,
+)
 
 router = APIRouter(tags=["screen-translations"])
 
@@ -35,7 +39,13 @@ async def screen_translations(
     # 번역은 캐시에서 나오므로 외부 호출은 없다.
     blocks = frame.blocks
     results, translate_ms = await translate_with_cache(
-        translator, cache, [b.text for b in blocks], source_language, target_language, mode
+        translator,
+        cache,
+        [b.text for b in blocks],
+        source_language,
+        target_language,
+        mode,
+        RetryPolicy.from_settings(settings),
     )
 
     return ScreenTranslationResponse(

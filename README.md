@@ -112,8 +112,25 @@ Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전
 }
 ```
 
-오류는 `{"error": {"code": "PAYLOAD_TOO_LARGE", "message": "..."}}` 형식으로 반환합니다.
 </details>
+
+### 오류
+
+모든 오류는 `{"error": {"code": "PAYLOAD_TOO_LARGE", "message": "..."}}` 형식입니다.
+
+| 상태 | 코드 | 언제 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
+| 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
+| 413 | `PAYLOAD_TOO_LARGE` | 이미지 5MB 초과, 번역 문장 50개 또는 1,000자 초과 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | PNG·JPEG 가 아님 |
+| 422 | `IMAGE_DECODE_FAILED` | 이미지를 읽을 수 없음 |
+| 429 | `RATE_LIMITED` | IP 당 분당 120회 초과 (`Retry-After` 헤더로 대기 초 안내, `/health` 제외) |
+| 500 | `INTERNAL_ERROR` | 서버 내부 오류 |
+| 503 | `OCR_UNAVAILABLE` / `PROVIDER_UNAVAILABLE` | OCR 엔진·번역기 사용 불가 (번역은 0.2s → 0.4s 로 2회 재시도 후) |
+| 504 | `TIMEOUT` | OCR 5초, 번역 호출 2초 초과 (번역은 재시도 후) |
+
+제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 
 ## 빠른 시작
 
@@ -137,6 +154,7 @@ app/
   services/translation/  번역기 (DeepL·OpenAI 예정, Mock) + 캐시
   services/frame.py      프레임 처리 (중복 화면 건너뛰기, 바뀐 문장 표시)
   services/session.py    세션별 직전 프레임 기록 (메모리, TTL)
+  services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
