@@ -116,3 +116,18 @@ class SessionStore:
         with self._lock:
             self._purge_expired(self._clock())
             return len(self._sessions)
+
+
+class SessionTerms:
+    """번역 서비스(TermMemory)가 세션 고유명사를 읽고 쓰게 하는 연결."""
+
+    def __init__(self, store: SessionStore, session_id: str) -> None:
+        self._store = store
+        self._session_id = session_id
+
+    def get(self) -> dict[str, str]:
+        return self._store.get_terms(self._session_id)
+
+    def add(self, terms: dict[str, str]) -> None:
+        if terms:
+            self._store.add_terms(self._session_id, terms)
