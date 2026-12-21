@@ -29,4 +29,6 @@ def test_openapi_has_all_endpoints():
         "/api/v1/translations",
         "/api/v1/screen-translations",
         "/api/v1/sessions/{session_id}",
+        "/api/v1/subtitles/{session_id}/events",
+        "/overlay/{session_id}",
     } <= set(paths)
