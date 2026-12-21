@@ -39,7 +39,7 @@ def test_missing_api_key_fails(provider):
 
 
 def test_api_key_value_is_never_printed():
-    secret = "sk-test-should-not-appear"
+    secret = "fake-secret-value-for-test"
     checks = serve.preflight(real(translator_provider="openai", openai_api_key=secret), True)
     assert statuses(checks)["번역"] == serve.OK
     assert all(secret not in detail for _, _, detail in checks)
