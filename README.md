@@ -48,7 +48,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 문자·좌표 인식 | 캡처 이미지에서 영어 문장, 신뢰도, 위치(bbox) 추출 | ✅ PaddleOCR 연동 ([#1](https://github.com/Albino403/Albino-server/issues/1)) |
 | 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
-| 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | 🚧 번역기 선정 중 ([#3](https://github.com/Albino403/Albino-server/issues/3), [#4](https://github.com/Albino403/Albino-server/issues/4)) |
+| 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | ✅ DeepL·OpenAI 연결 ([#4](https://github.com/Albino403/Albino-server/issues/4)), 최종 선정은 측정 후 ([#3](https://github.com/Albino403/Albino-server/issues/3)) |
 | 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 (`sessionId` 필요, 10분 미사용 시 세션 삭제) | ✅ [#5](https://github.com/Albino403/Albino-server/issues/5) |
 | Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기 | 📋 P1 |
@@ -143,6 +143,8 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - 기본은 **Mock 모드**(고정 응답)입니다. 실제 OCR은 `uv sync --group ocr` 후 `.env` 에서 `MOCK_MODE=false` 로 바꾸세요.
+  실제 번역은 `.env` 에 `TRANSLATOR_PROVIDER=deepl` (또는 `openai`)과 해당 API 키를 넣습니다.
+  서버가 시작할 때 키를 한 번 확인하고, 문제가 있으면 `/health` 의 `translator.ready` 가 `false` 가 됩니다.
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 
@@ -152,13 +154,13 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 app/
   api/v1/        엔드포인트
   services/ocr/  OCR 엔진 (PaddleOCR, Mock)
-  services/translation/  번역기 (DeepL·OpenAI 예정, Mock) + 캐시
+  services/translation/  번역기 (DeepL·OpenAI 어댑터, Mock) + 캐시
   services/frame.py      프레임 처리 (중복 화면 건너뛰기, 바뀐 문장 표시)
   services/session.py    세션별 직전 프레임 기록 (메모리, TTL)
   services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR 벤치마크, 지연 측정, OpenAPI 생성, 검증
+scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 지연 측정, OpenAPI 생성, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
