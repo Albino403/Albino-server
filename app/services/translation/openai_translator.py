@@ -49,12 +49,15 @@ class OpenAITranslator:
         self,
         api_key: str,
         model: str,
-        timeout_s: float = 15.0,
+        timeout_s: float = 2.0,
         client: object | None = None,
     ) -> None:
-        """client 는 테스트에서 가짜를 넣을 때만 쓴다."""
+        """client 는 테스트에서 가짜를 넣을 때만 쓴다.
+
+        재시도는 service.call_translator 가 맡으므로 SDK 자체 재시도는 끈다 (중복되면 지연이 몇 배).
+        """
         self.model = model
-        self._client = client or AsyncOpenAI(api_key=api_key, timeout=timeout_s, max_retries=2)
+        self._client = client or AsyncOpenAI(api_key=api_key, timeout=timeout_s, max_retries=0)
         self.last_usage: dict[str, int] = {}
 
     @property
