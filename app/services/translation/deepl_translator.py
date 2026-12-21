@@ -11,6 +11,21 @@ from app.core.errors import AppError
 _SOURCE = {"en": "EN"}
 _TARGET = {"ko": "KO"}
 
+# DeepL 은 번역 스타일 옵션이 한국어에 거의 없어, 분야 설명을 context 로 넘긴다 (TRN-06).
+# context 는 번역되지 않고 과금되지 않는다.
+_MODE_CONTEXT = {
+    "general": "",
+    "game": "Text from a video game menu, sign, or character dialogue.",
+    "education": "Text from educational material.",
+}
+
+
+def build_context(mode: str, context: list[str] | None) -> str | None:
+    parts = [_MODE_CONTEXT.get(mode, ""), *(context or [])]
+    joined = "\n".join(p for p in parts if p)
+    return joined or None
+
+
 # 재시도해도 낫지 않는 오류 (키 오류, 사용량 초과). 한 번 나면 서버를 다시 켤 때까지 ready=False
 _FATAL = (deepl.AuthorizationException, deepl.QuotaExceededException)
 
@@ -48,7 +63,12 @@ class DeepLTranslator:
             logger.warning("deepl check failed: %s", type(exc).__name__)
 
     async def translate(
-        self, texts: list[str], source_language: str, target_language: str, mode: str
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None = None,
     ) -> list[str]:
         if not texts:
             return []
@@ -61,6 +81,7 @@ class DeepLTranslator:
                 texts,
                 source_lang=_SOURCE.get(source_language, source_language.upper()),
                 target_lang=_TARGET.get(target_language, target_language.upper()),
+                context=build_context(mode, context),
             )
         except deepl.DeepLException as exc:
             raise self._fail(exc) from exc
