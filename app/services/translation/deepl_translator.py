@@ -52,6 +52,9 @@ class DeepLTranslator:
     ) -> list[str]:
         if not texts:
             return []
+        if self.broken:
+            # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
+            raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {self.broken}")
         try:
             results = await run_in_threadpool(
                 self._client.translate_text,

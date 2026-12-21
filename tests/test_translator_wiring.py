@@ -125,6 +125,15 @@ def test_deepl_auth_error_disables_translator():
     assert translator.ready is False
 
 
+def test_disabled_translator_does_not_call_provider_again():
+    fake = FakeDeepL(error=deepl.AuthorizationException("bad"))
+    translator = DeepLTranslator("k", client=fake)
+    for _ in range(3):
+        with pytest.raises(AppError):
+            run(translator.translate(["hi"], "en", "ko", "general"))
+    assert fake.calls == 1
+
+
 def test_deepl_transient_error_keeps_ready():
     translator = DeepLTranslator("k", client=FakeDeepL(error=deepl.ConnectionException("net")))
     with pytest.raises(AppError):
