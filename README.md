@@ -55,7 +55,7 @@ sequenceDiagram
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
 | 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
-| 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
+| 실시간 음성 자막 | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기 | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
 
@@ -78,6 +78,7 @@ PP-OCRv6 small 모델 기준, 1280×720 화면 한 장을 **CPU만으로 약 0.6
 | --- | --- |
 | 서버 | Python 3.11, FastAPI, Uvicorn |
 | OCR | PaddleOCR (PP-OCRv6) |
+| 음성 인식 | faster-whisper (Whisper base.en, 로컬) |
 | 번역 | DeepL 또는 OpenAI (비교 후 선정), 서버 메모리 LRU 캐시 |
 | 개발 도구 | uv, ruff, pytest, GitHub Actions |
 | 클라이언트 | Flutter (Windows), 별도 저장소 |
@@ -89,12 +90,13 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/health` | 서버·OCR·번역기 상태 |
+| GET | `/health` | 서버·OCR·번역기·음성 인식 상태 |
 | POST | `/ocr` | 이미지 → 문장, 신뢰도, bbox |
 | POST | `/translations` | 문장 묶음 번역 |
 | POST | `/screen-translations` | OCR + 번역을 한 번에 |
 | DELETE | `/sessions/{sessionId}` | 번역 세션 종료 (직전 프레임 기록 삭제) |
 | WS | `/stream` | 실시간 화면 번역: `start` → (`frame` + 이미지 바이너리)… → `stop`, 결과는 screen-translations 와 같은 본문 |
+| WS | `/audio-stream` | 실시간 음성 자막: `start` → 16kHz mono 16-bit PCM 바이너리… → `stop`, 서버는 `partial`(원문)·`final`(원문+번역, 시각) |
 
 <details>
 <summary>응답 예시 — <code>POST /screen-translations</code></summary>
@@ -141,7 +143,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 
 ```bash
 # uv 설치: macOS `brew install uv` / Windows `winget install astral-sh.uv`
-uv sync                    # PaddleOCR 까지: uv sync --group ocr
+uv sync                    # PaddleOCR 까지: uv sync --group ocr, Whisper 까지: --group stt
 cp .env.example .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
@@ -166,9 +168,11 @@ app/
   services/screen.py     화면 번역 (OCR + 번역), REST·WS 공용
   services/stream.py     WebSocket 스트림 (최신 프레임만 처리)
   services/language.py   원본 언어 판별 (문자 체계)
+  services/stt/          음성 인식 (Whisper, Mock) + 문장 구간 나누기
+  services/audio_stream.py  WebSocket 음성 자막
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
