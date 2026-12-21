@@ -1,0 +1,49 @@
+# 음성 인식 PoC 결과 (Whisper 로컬, faster-whisper)
+
+측정일 2026-12-21 · faster-whisper 1.2.1 / ctranslate2 4.9.4 · Apple M3 Pro, macOS 26.5.1, **CPU int8**
+
+## 결론
+
+- 기본값: **`STT_MODEL=base.en`**
+  - 문장 하나(1.5~3.4초 분량) 인식 중앙값 **247ms** (최대 302ms), 단어 오류율(WER) 2.6%
+  - 말이 끝난 뒤 자막(final)까지: 무음 판정 600ms + 인식 약 0.25초 + 번역 → 약 1~1.5초
+- `tiny.en` 은 117ms 로 더 빠르고 이번 문장에서는 정확도도 비슷했다. 실제 게임 음성(배경음 섞임)으로 다시 비교할 것
+- `small.en` 은 894ms 로 느린데 이 문장들에서는 더 정확하지도 않았다 → 서버 기본값으로 부적합
+- API 비용 없음. 모델은 첫 실행 때 내려받는다 (tiny 75MB, base 145MB, small 480MB 정도)
+
+## 측정 결과
+
+macOS `say` 로 읽힌 게임·영상 대사 8문장 × 음성 2개(Samantha en_US, Daniel en_GB),
+16kHz mono 16-bit. 문장마다 3회 실행. RTF 는 처리 시간 / 소리 길이.
+
+| 모델 | 로드 | 문장당 ms (중앙값) | 최대 ms | RTF 중앙값 | 평균 WER |
+| --- | --- | --- | --- | --- | --- |
+| tiny.en | 0.6s | 117 | 169 | 0.05 | 0.013 |
+| **base.en** | **0.4s** | **247** | **302** | **0.10** | **0.026** |
+| small.en | 0.6s | 894 | 1011 | 0.37 | 0.047 |
+
+- 로드 시간은 모델이 캐시된 뒤 기준. 처음 내려받을 때는 수 초~수십 초 걸린다.
+- WER 오류는 대부분 표기 차이다: "three" → "3", "space bar" → "spacebar", "Quest" → "request".
+- 시스템 기본 음성이 한국어면 `say` 가 영어를 한국어 억양으로 읽어 WER 이 0.4~0.9 로 나빠졌다.
+  스크립트는 영어 음성을 고정한다 (`--voice`).
+
+## 측정 방법
+
+```bash
+uv sync --group stt
+uv run python scripts/stt_benchmark.py --model tiny.en --model base.en --model small.en
+```
+
+- 인식 설정: `beam_size=1`, `condition_on_previous_text=False`, `without_timestamps=True`,
+  `vad_filter=False` (구간 나누기는 서버 Segmenter 가 한다).
+- 합성 음성은 임시 폴더에서 만들고 바로 지운다.
+
+## 한계와 남은 일
+
+- 합성 음성은 깨끗한 단일 화자다. 실제 게임·영상 오디오는 배경 음악·효과음이 섞여 있어 정확도가 떨어진다.
+- Segmenter 는 소리 크기(RMS)로 말과 무음을 가른다. 배경음이 계속 깔리면 문장이 안 끊기고
+  `STT_MAX_SEGMENT_MS`(10초)마다 잘린다. TODO(STT-02): 실제 오디오로 확인하고 필요하면 Silero VAD 같은
+  음성 판별로 바꾼다.
+- partial 은 지금까지의 소리 전체를 매번 다시 인식한다 (1초마다). 긴 문장일수록 partial 비용이 커지지만
+  final 은 항상 우선 처리하고 밀린 partial 은 버린다.
+- Windows(독립 앱 방향)에서는 측정하지 않았다. ctranslate2 의 MPS·CUDA 백엔드도 아직 시험하지 않았다.
