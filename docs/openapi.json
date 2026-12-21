@@ -586,10 +586,14 @@
         "properties": {
           "source": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Source"
           },
           "target": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Target"
           }
         },
@@ -598,7 +602,8 @@
           "source",
           "target"
         ],
-        "title": "GlossaryEntry"
+        "title": "GlossaryEntry",
+        "description": "사용자 용어집 항목 (TRN-08). 원문에 source 가 나오면 반드시 target 으로 번역한다."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1034,6 +1039,7 @@
               "$ref": "#/components/schemas/GlossaryEntry"
             },
             "type": "array",
+            "maxItems": 200,
             "title": "Glossary"
           }
         },
