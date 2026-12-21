@@ -1,5 +1,7 @@
 """DeepL 번역기. 여러 문장을 한 번의 요청으로 묶어 번역한다 (TRN-01)."""
 
+import logging
+
 import deepl
 from fastapi.concurrency import run_in_threadpool
 
@@ -9,24 +11,50 @@ from app.core.errors import AppError
 _SOURCE = {"en": "EN"}
 _TARGET = {"ko": "KO"}
 
+# 재시도해도 낫지 않는 오류 (키 오류, 사용량 초과). 한 번 나면 서버를 다시 켤 때까지 ready=False
+_FATAL = (deepl.AuthorizationException, deepl.QuotaExceededException)
+
+logger = logging.getLogger("albino.translation")
+
 
 class DeepLTranslator:
     provider = "deepl"
 
-    def __init__(self, api_key: str, timeout_s: float = 10.0, client: object | None = None) -> None:
-        """client 는 테스트에서 가짜를 넣을 때만 쓴다."""
-        self._client = client or deepl.DeepLClient(api_key, timeout_s=timeout_s, max_retries=2)
+    def __init__(self, api_key: str, timeout_s: float = 2.0, client: object | None = None) -> None:
+        """client 는 테스트에서 가짜를 넣을 때만 쓴다.
+
+        재시도는 service.call_translator 가 맡으므로 SDK 자체 재시도는 끈다 (중복되면 지연이 몇 배).
+        """
+        self._client = client or deepl.DeepLClient(api_key, timeout_s=timeout_s, max_retries=0)
         self.last_usage: dict[str, int] = {}
+        self.broken: str | None = None
 
     @property
     def ready(self) -> bool:
-        return True
+        return self.broken is None
+
+    def _fail(self, exc: Exception) -> AppError:
+        if isinstance(exc, _FATAL):
+            self.broken = type(exc).__name__
+            logger.error("deepl disabled: %s", self.broken)
+        return AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {type(exc).__name__}")
+
+    async def check(self) -> None:
+        """시작할 때 키·사용량 확인 (번역 비용 없음). 키 오류면 ready=False."""
+        try:
+            await run_in_threadpool(self._client.get_usage)
+        except deepl.DeepLException as exc:
+            self._fail(exc)
+            logger.warning("deepl check failed: %s", type(exc).__name__)
 
     async def translate(
         self, texts: list[str], source_language: str, target_language: str, mode: str
     ) -> list[str]:
         if not texts:
             return []
+        if self.broken:
+            # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
+            raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {self.broken}")
         try:
             results = await run_in_threadpool(
                 self._client.translate_text,
@@ -35,7 +63,7 @@ class DeepLTranslator:
                 target_lang=_TARGET.get(target_language, target_language.upper()),
             )
         except deepl.DeepLException as exc:
-            raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {exc}") from exc
+            raise self._fail(exc) from exc
 
         if not isinstance(results, list):
             results = [results]

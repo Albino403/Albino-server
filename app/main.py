@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -27,12 +28,24 @@ def configure_logging() -> None:
     logger.setLevel(logging.INFO)
 
 
+async def check_translator(translator: object) -> None:
+    """실제 번역기면 키를 한 번 확인한다. 네트워크가 안 돼도 서버 시작은 막지 않는다."""
+    check = getattr(translator, "check", None)
+    if check is None:
+        return
+    try:
+        await asyncio.wait_for(check(), timeout=5)
+    except Exception as exc:  # noqa: BLE001 - 확인 실패는 로그만 남기고 계속
+        logger.warning("translator check skipped: %s", type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
     app.state.translator = create_translator(settings)
+    await check_translator(app.state.translator)
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
     app.state.session_store = SessionStore(settings.session_ttl_seconds)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
