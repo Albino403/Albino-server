@@ -40,12 +40,20 @@ def test_segmenter_splits_on_silence():
     assert partials and all(p.segment_id == 1 for p in partials)
     assert len(finals) == 1
     assert (finals[0].segment_id, finals[0].start_ms, finals[0].end_ms) == (1, 300, 1500)
-    # 끝의 무음은 잘라서 넘긴다
-    assert len(finals[0].pcm) == RATE * 2 * 1200 // 1000
+    # 인식기에는 말 앞 150ms, 뒤 300ms 를 붙여 넘기고 나머지 무음은 자른다
+    assert len(finals[0].pcm) == RATE * 2 * (150 + 1200 + 300) // 1000
     [last] = seg.flush()
     assert last.segment_id == 2
     assert last.start_ms == 2280
     assert seg.flush() == []
+
+
+def test_pre_roll_is_padded_at_stream_start():
+    seg = Segmenter(RATE)
+    [final] = seg.feed(tone(300) + silence(700))
+    assert final.start_ms == 0
+    assert len(final.pcm) == RATE * 2 * (150 + 300 + 300) // 1000
+    assert final.pcm[:100] == bytes(100)
 
 
 def test_segmenter_accepts_odd_chunk_sizes():
