@@ -1,3 +1,4 @@
+import logging
 import time
 from dataclasses import dataclass
 
@@ -5,6 +6,8 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
 from app.services.translation.base import Translator
+
+logger = logging.getLogger("albino.translation")
 
 
 @dataclass
@@ -52,5 +55,16 @@ async def translate_with_cache(
             for i in misses[text]:
                 results[i] = TranslatedText(out, cached=False)
     translate_ms = int((time.perf_counter() - start) * 1000)
+
+    # 문장 원문은 남기지 않는다 (화면 내용이 로그에 쌓이지 않게). 개수만 기록
+    if texts:
+        logger.info(
+            "translate: %d texts, %d cache hits, %d sent to %s, %dms",
+            len(texts),
+            len(texts) - sum(len(v) for v in misses.values()),
+            len(misses),
+            translator.provider,
+            translate_ms,
+        )
 
     return [r for r in results if r is not None], translate_ms

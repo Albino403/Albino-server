@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     max_image_bytes: int = 5 * 1024 * 1024
     ocr_min_confidence: float = 0.5
     translation_cache_size: int = 5000
+    # 마지막 요청 후 이 시간(초)이 지난 세션은 삭제 (NFR-07)
+    session_ttl_seconds: int = 600
 
     supported_source_languages: tuple[str, ...] = ("en",)
     supported_target_languages: tuple[str, ...] = ("ko",)

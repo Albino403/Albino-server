@@ -36,8 +36,8 @@ uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
 
 ```txt
 app/
-  main.py               앱 생성, lifespan 에서 OCR 엔진·번역기·캐시를 app.state 에 생성
-  api/deps.py           의존성 주입 (SettingsDep, OcrDep, TranslatorDep, CacheDep)
+  main.py               앱 생성, lifespan 에서 OCR 엔진·번역기·캐시·세션 저장소를 app.state 에 생성
+  api/deps.py           의존성 주입 (SettingsDep, OcrDep, TranslatorDep, CacheDep, SessionDep)
   api/v1/*.py           엔드포인트 (prefix /api/v1)
   core/config.py        설정 (.env → Settings)
   core/errors.py        AppError + 공통 오류 응답
@@ -46,6 +46,9 @@ app/
   services/translation/ Translator 인터페이스 + 구현 (mock, deepl/openai 예정)
                         모든 번역은 service.py 의 translate_with_cache 를 거친다
   services/cache.py     번역 LRU 캐시
+  services/frame.py     프레임 처리: 해시 비교로 OCR 생략, 직전 문장과 비교해 changed 계산
+  services/session.py   세션 저장소 (sessionId → 직전 프레임 해시·문장, TTL 만료)
+  services/image.py     업로드 검사·해시·디코딩 (이미지는 메모리에서만 다룬다)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록
