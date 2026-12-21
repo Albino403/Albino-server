@@ -7,10 +7,18 @@ import openai
 from openai import AsyncOpenAI
 
 from app.core.errors import AppError
-from app.services.translation.base import TranslationOutput
+from app.services.translation.base import TranslationContentError, TranslationOutput
 
 # 재시도해도 낫지 않는 오류 (키 오류, 권한 없음, 없는 모델). 서버를 다시 켤 때까지 ready=False
 _FATAL = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
+# 이 묶음의 내용 때문에 난 오류. 문장을 나눠 보내면 나머지는 번역된다 (ERR-03)
+_CONTENT = (
+    openai.BadRequestError,
+    openai.UnprocessableEntityError,
+    openai.ContentFilterFinishReasonError,
+    openai.LengthFinishReasonError,
+    openai.APIResponseValidationError,
+)
 
 logger = logging.getLogger("albino.translation")
 
@@ -135,6 +143,8 @@ class OpenAITranslator:
     def _fail(self, exc: Exception) -> AppError:
         if isinstance(exc, openai.APITimeoutError):
             return AppError(504, "TIMEOUT", "openai: timeout")
+        if isinstance(exc, _CONTENT):
+            return TranslationContentError(f"openai: {type(exc).__name__}")
         if isinstance(exc, _FATAL):
             self.broken = type(exc).__name__
             logger.error("openai disabled: %s", self.broken)
@@ -221,13 +231,14 @@ class OpenAITranslator:
             body = json.loads(response.choices[0].message.content)
             translations = body["translations"]
         except (TypeError, KeyError, json.JSONDecodeError) as exc:
-            raise AppError(503, "PROVIDER_UNAVAILABLE", "openai: invalid response") from exc
-        if len(translations) != len(texts) or not all(isinstance(t, str) for t in translations):
-            raise AppError(
-                503,
-                "PROVIDER_UNAVAILABLE",
-                f"openai: expected {len(texts)} translations, got {len(translations)}",
-            )
+            raise TranslationContentError("openai: invalid response") from exc
+        if (
+            not isinstance(translations, list)
+            or len(translations) != len(texts)
+            or not all(isinstance(t, str) for t in translations)
+        ):
+            got = len(translations) if isinstance(translations, list) else "invalid"
+            raise TranslationContentError(f"openai: expected {len(texts)} translations, got {got}")
         new_terms = {}
         if learn:
             for item in body.get("terms") or []:

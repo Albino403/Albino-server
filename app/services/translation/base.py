@@ -56,6 +56,18 @@ class TermLearningTranslator(Translator, Protocol):
     ) -> TranslationOutput: ...
 
 
+class TranslationContentError(AppError):
+    """공급자는 살아 있는데 이 묶음의 응답 내용이 잘못된 경우 (ERR-03).
+
+    예: 결과 개수가 다름, 형식이 잘못됨, 특정 문장 때문에 입력을 거절함, 출력이 너무 김.
+    번역 서비스가 묶음을 반으로 나눠 다시 보내 실패한 문장만 골라낸다.
+    네트워크·시간 초과·서버 장애는 이 오류가 아니다 (나눠 보내도 다 실패하므로 그대로 503/504).
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(503, "PROVIDER_UNAVAILABLE", message)
+
+
 class UnavailableTranslator:
     def __init__(self, provider: str) -> None:
         self.provider = provider
