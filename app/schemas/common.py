@@ -15,3 +15,32 @@ class BBox(CamelModel):
     y: int
     width: int
     height: int
+
+
+class ErrorBody(CamelModel):
+    code: str
+    message: str
+
+
+class ErrorResponse(CamelModel):
+    """모든 오류 응답 형식: {"error": {"code", "message"}}"""
+
+    error: ErrorBody
+
+
+# 상태 코드별 OpenAPI 설명. 코드 이름은 노션 API 명세서 오류 표 기준
+_ERROR_DOCS = {
+    400: "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+    413: "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
+    415: "UNSUPPORTED_MEDIA_TYPE (PNG·JPEG 아님)",
+    422: "IMAGE_DECODE_FAILED",
+    429: "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+    500: "INTERNAL_ERROR",
+    503: "OCR_UNAVAILABLE · PROVIDER_UNAVAILABLE",
+    504: "TIMEOUT",
+}
+
+
+def error_responses(*statuses: int) -> dict[int | str, dict]:
+    """라우트 데코레이터의 responses= 에 넣어 OpenAPI 문서에 오류 형식을 보인다."""
+    return {s: {"model": ErrorResponse, "description": _ERROR_DOCS[s]} for s in statuses}

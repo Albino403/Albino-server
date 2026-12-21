@@ -66,7 +66,8 @@ async def call_translator(
             if exc.status_code not in RETRYABLE_STATUS:
                 raise
             error = exc
-        if attempt == policy.max_retries:
+        # 키 오류처럼 번역기가 스스로 사용 불가로 바뀌었으면 더 기다리지 않는다
+        if attempt == policy.max_retries or not translator.ready:
             raise error
         delay = policy.base_delay_seconds * 2**attempt
         logger.warning(
