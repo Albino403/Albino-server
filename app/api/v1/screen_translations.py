@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.api.deps import CacheDep, OcrDep, SessionDep, SettingsDep, TranslatorDep
+from app.schemas.common import error_responses
 from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTranslationResponse
 from app.schemas.translation import TranslationMode
 from app.services.frame import recognize_frame
@@ -16,7 +17,11 @@ from app.services.translation.service import (
 router = APIRouter(tags=["screen-translations"])
 
 
-@router.post("/screen-translations", response_model=ScreenTranslationResponse)
+@router.post(
+    "/screen-translations",
+    response_model=ScreenTranslationResponse,
+    responses=error_responses(400, 413, 415, 422, 429, 500, 503, 504),
+)
 async def screen_translations(
     settings: SettingsDep,
     engine: OcrDep,
