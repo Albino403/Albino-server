@@ -1,5 +1,6 @@
 """캡처 프레임 처리: 업로드 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거 → changed 표시."""
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from fastapi import UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.schemas.common import BBox
 from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash, read_upload
@@ -55,7 +57,16 @@ async def recognize_frame(
 
     decoded, decode_ms = decode_image(data)
     start = time.perf_counter()
-    lines = await run_in_threadpool(engine.recognize, decoded)
+    try:
+        lines = await asyncio.wait_for(
+            run_in_threadpool(engine.recognize, decoded), settings.ocr_timeout_seconds
+        )
+    except TimeoutError as exc:
+        # 스레드 안의 OCR 은 멈출 수 없어 끝까지 돈다. 응답만 먼저 돌려준다
+        logger.warning("ocr timeout after %.1fs", settings.ocr_timeout_seconds)
+        raise AppError(
+            504, "TIMEOUT", f"OCR took longer than {settings.ocr_timeout_seconds}s"
+        ) from exc
     ocr_ms = int((time.perf_counter() - start) * 1000)
 
     # OCR-04: 직전 결과에 없던 문장만 changed. 세션이 없으면 전부 새 문장
