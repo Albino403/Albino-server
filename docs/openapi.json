@@ -690,6 +690,37 @@
               }
             ],
             "title": "Language"
+          },
+          "polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "글자를 감싸는 기운 상자 네 점 [[x, y], ...], 읽는 방향 기준 왼쪽 위부터 시계 방향"
+          },
+          "angle": {
+            "type": "number",
+            "title": "Angle",
+            "description": "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -825,6 +856,37 @@
               }
             ],
             "title": "Language"
+          },
+          "polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "글자를 감싸는 기운 상자 네 점 [[x, y], ...], 읽는 방향 기준 왼쪽 위부터 시계 방향"
+          },
+          "angle": {
+            "type": "number",
+            "title": "Angle",
+            "description": "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]",
+            "default": 0.0
           }
         },
         "type": "object",

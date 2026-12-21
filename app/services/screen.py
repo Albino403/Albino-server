@@ -90,6 +90,8 @@ async def translate_screen(
                 changed=b.changed,
                 cached=r.cached,
                 language=b.language,
+                polygon=b.polygon,
+                angle=b.angle,
             )
             for b, r in zip(blocks, results, strict=True)
         ],
