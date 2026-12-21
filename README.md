@@ -29,6 +29,12 @@ uv run ruff check .
 uv run ruff format .
 ```
 
+## 브랜치 규칙
+
+- `main` 은 보호되어 있다: **PR 로만 머지**, CI(`check (ubuntu-latest)`, `check (windows-latest)`) 통과 필수,
+  리뷰 대화 해결 필수, force push·삭제 금지. 승인(approve)은 필수가 아니다.
+- CI(`.github/workflows/ci.yml`)는 PR 과 main push 마다 ruff format 검사, ruff lint, pytest 를 실행한다.
+
 ## 엔드포인트 (`/api/v1`)
 
 | 메서드 | 경로 | 설명 | 상태 |
