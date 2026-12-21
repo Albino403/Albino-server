@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     translation_max_retries: int = 2
     translation_retry_base_seconds: float = 0.2
 
+    # 음성 자막 (STT-02~04, P1). mock | whisper (faster-whisper, uv sync --group stt)
+    stt_engine: str = "whisper"
+    # Whisper 모델 크기: tiny | base | small | ... (영어 전용은 tiny.en, base.en)
+    stt_model: str = "base.en"
+    # 말이 끝났다고 보는 무음 길이, 한 문장 최대 길이, 인식 중 결과(partial) 주기
+    stt_silence_ms: int = 600
+    stt_max_segment_ms: int = 10000
+    stt_partial_interval_ms: int = 1000
+
     supported_source_languages: tuple[str, ...] = ("en",)
     supported_target_languages: tuple[str, ...] = ("ko",)
 
