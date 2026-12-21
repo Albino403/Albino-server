@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, Request
+from starlette.requests import HTTPConnection
 
 from app.core.config import Settings, get_settings
 from app.services.cache import TranslationCache
@@ -10,19 +11,20 @@ from app.services.session import SessionStore
 from app.services.translation import Translator
 
 
-def get_ocr_engine(request: Request) -> OcrEngine:
+# HTTPConnection: HTTP 요청과 WebSocket 모두에서 쓸 수 있다
+def get_ocr_engine(request: HTTPConnection) -> OcrEngine:
     return request.app.state.ocr_engine
 
 
-def get_translator(request: Request) -> Translator:
+def get_translator(request: HTTPConnection) -> Translator:
     return request.app.state.translator
 
 
-def get_translation_cache(request: Request) -> TranslationCache:
+def get_translation_cache(request: HTTPConnection) -> TranslationCache:
     return request.app.state.translation_cache
 
 
-def get_session_store(request: Request) -> SessionStore:
+def get_session_store(request: HTTPConnection) -> SessionStore:
     return request.app.state.session_store
 
 
