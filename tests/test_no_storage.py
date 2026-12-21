@@ -16,10 +16,8 @@ import tempfile
 from dataclasses import fields, is_dataclass
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.main import create_app
 from app.services.session import SessionStore
 
 API = "/api/v1"
@@ -69,12 +67,6 @@ def rollovers(monkeypatch):
 
     monkeypatch.setattr(tempfile.SpooledTemporaryFile, "rollover", spy)
     return seen
-
-
-@pytest.fixture
-def client():
-    with TestClient(create_app()) as c:
-        yield c
 
 
 def png(width: int, height: int, noise: bool = False) -> bytes:

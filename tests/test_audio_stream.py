@@ -5,11 +5,9 @@ import struct
 import threading
 
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.errors import AppError
-from app.main import create_app
 from app.services.audio_stream import MAX_CHUNK_BYTES
 from app.services.rate_limit import RateLimiter
 
@@ -42,12 +40,6 @@ def receive_until_final(ws) -> tuple[list[dict], dict]:
         if msg["type"] == "final":
             return others, msg
         others.append(msg)
-
-
-@pytest.fixture
-def client():
-    with TestClient(create_app()) as c:
-        yield c
 
 
 def test_partial_then_final_with_translation(client):
