@@ -156,7 +156,9 @@ class OpenAITranslator:
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> list[str]:
+        # glossary 의 관련 항목은 terms 로 함께 와서 프롬프트에 들어간다
         out = await self._complete(
             texts, source_language, target_language, mode, context, terms, learn=False
         )
@@ -170,6 +172,7 @@ class OpenAITranslator:
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> TranslationOutput:
         return await self._complete(
             texts, source_language, target_language, mode, context, terms, learn=True

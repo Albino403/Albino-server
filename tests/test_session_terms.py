@@ -69,7 +69,7 @@ class LearningTranslator:
         ).texts
 
     async def translate_learning_terms(
-        self, texts, source_language, target_language, mode, context=None, terms=None
+        self, texts, source_language, target_language, mode, context=None, terms=None, **_
     ):
         self.calls.append({"texts": texts, "terms": terms})
         terms = terms or {}
@@ -109,7 +109,7 @@ def test_explicit_terms_override_memory():
             "ko",
             "general",
             memory=SessionTerms(store, "s"),
-            terms={"Eldoria": "엘도라"},
+            glossary={"Eldoria": "엘도라"},
         )
     )
     assert translator.calls[0]["terms"] == {"Eldoria": "엘도라"}

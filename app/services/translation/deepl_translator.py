@@ -74,6 +74,7 @@ class DeepLTranslator:
         mode: str,
         context: list[str] | None = None,
         terms: dict[str, str] | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> list[str]:
         if not texts:
             return []
