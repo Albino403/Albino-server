@@ -12,12 +12,15 @@ description: FastAPI HTTP 엔드포인트(/api/v1)를 추가하거나 요청·�
    (`TranslationRequest` 참고: items 최대 50개, text 최대 1,000자).
 3. 라우터: `app/api/v1/<리소스>.py` 에 `router = APIRouter(tags=["<리소스>"])`, `app/api/v1/router.py` 에 등록.
 4. 엔진·캐시·설정은 `app/api/deps.py` 의 `*Dep` 타입으로만 받는다. 전역 변수 금지.
-5. 로직은 `app/services/` 에 두고 라우트는 얇게. 기존 `run_ocr`, `translate_with_cache` 를 재사용한다.
-6. 오류는 `AppError` 로 던진다. 검증 오류는 이미 400 `INVALID_REQUEST` 로 바뀐다.
-7. multipart 폼 필드는 `Form(alias="camelCase")`. 이미지는 `read_image` 로 메모리에서만 처리한다.
+5. 로직은 `app/services/` 에 두고 라우트는 얇게. 기존 `recognize_frame`(OCR·중복 생략), `translate_with_cache`(캐시·재시도)를 재사용한다.
+6. 오류는 `AppError` 로 던진다. 검증 오류는 이미 400 `INVALID_REQUEST` (개수·길이 초과는 413) 로 바뀐다.
+   데코레이터에 `responses=error_responses(...)` 로 반환할 수 있는 오류 상태를 적는다 (OpenAPI 문서용).
+7. multipart 폼 필드는 `Form(alias="camelCase")`. 이미지는 `read_upload`·`decode_image` 로 메모리에서만 처리한다.
 8. 요청의 `frameId`, `requestId` 같은 식별자는 응답에 그대로 돌려준다.
 9. 테스트 (`tests/`): mock 모드 정상 응답, 라우트가 반환할 수 있는 오류 코드 각각, JSON 키가 camelCase 인지.
 10. README 의 API 표를 고친다.
+11. `uv run python scripts/export_openapi.py` 로 `docs/openapi.json` 을 다시 만들어 함께 커밋한다
+    (`tests/test_openapi.py` 가 최신인지 확인한다).
 
 ## 주의
 

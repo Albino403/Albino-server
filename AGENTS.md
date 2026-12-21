@@ -43,7 +43,7 @@ app/
   core/errors.py        AppError + 공통 오류 응답
   schemas/              요청·응답 DTO
   services/ocr/         OcrEngine 인터페이스 + 구현 (mock, paddleocr)
-  services/translation/ Translator 인터페이스 + 구현 (mock, deepl/openai 예정)
+  services/translation/ Translator 인터페이스 + 구현 (mock, deepl_translator, openai_translator)
                         모든 번역은 service.py 의 translate_with_cache 를 거친다 (캐시·제한 시간·재시도)
   services/cache.py     번역 LRU 캐시
   services/frame.py     프레임 처리: 해시 비교로 OCR 생략, 직전 문장과 비교해 changed 계산

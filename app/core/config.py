@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     translator_provider: str = "mock"
     deepl_api_key: str = ""
     openai_api_key: str = ""
+    # OpenAI 번역 모델 (지연·비용 때문에 경량 모델 권장)
+    openai_model: str = "gpt-5.4-mini"
 
     max_image_bytes: int = 5 * 1024 * 1024
     ocr_min_confidence: float = 0.5

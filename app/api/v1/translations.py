@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import CacheDep, SettingsDep, TranslatorDep
+from app.schemas.common import error_responses
 from app.schemas.translation import (
     TranslationItemOut,
     TranslationRequest,
@@ -16,7 +17,11 @@ from app.services.translation.service import (
 router = APIRouter(tags=["translations"])
 
 
-@router.post("/translations", response_model=TranslationResponse)
+@router.post(
+    "/translations",
+    response_model=TranslationResponse,
+    responses=error_responses(400, 413, 429, 500, 503, 504),
+)
 async def translations(
     body: TranslationRequest,
     settings: SettingsDep,
