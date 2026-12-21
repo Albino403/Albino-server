@@ -16,7 +16,6 @@ startMs·endMs 는 첫 오디오부터의 시각.
 
 import asyncio
 import contextlib
-import json
 import logging
 from collections import deque
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from app.services.translation.service import (
     translate_with_cache,
     validate_languages,
 )
+from app.services.ws_message import parse_message
 
 logger = logging.getLogger("albino.audio")
 
@@ -126,11 +126,7 @@ class AudioStreamHandler:
 
     async def _on_text(self, text: str) -> bool:
         """stop 이면 True."""
-        try:
-            msg = json.loads(text)
-            kind = msg.get("type") if isinstance(msg, dict) else None
-        except json.JSONDecodeError:
-            kind = None
+        msg, kind = parse_message(text)
         if kind == "start":
             try:
                 self.config = parse_start(msg, self.svc.settings)

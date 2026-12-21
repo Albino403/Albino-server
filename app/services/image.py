@@ -49,4 +49,3 @@ def decode_image(data: bytes) -> tuple[Image.Image, int]:
         raise AppError(422, "IMAGE_DECODE_FAILED", "could not decode image") from exc
     decode_ms = int((time.perf_counter() - start) * 1000)
     return image.convert("RGB"), decode_ms
-
