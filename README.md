@@ -145,6 +145,7 @@ tests/           테스트
 ## 개발 방식
 
 - 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **CI 통과** 후에만 머지됩니다 (승인은 필수 아님).
+- PR 안의 커밋은 작업 단위별로 나누고(`feat:`, `test:`, `docs:` …), merge commit 으로 머지해 커밋을 그대로 남깁니다.
 - 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트). CI 도 PR 마다 같은 검사를 Ubuntu·Windows 에서 실행합니다.
 - 코드 규칙과 작업 흐름은 [AGENTS.md](AGENTS.md) 에 정리되어 있으며, AI 코딩 에이전트(Claude Code 등)도 같은 규칙을 따릅니다.
   Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있고,
