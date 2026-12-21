@@ -1,0 +1,350 @@
+{
+  "menu_1.png": [
+    {
+      "text": "ASHFALL CHRONICLES",
+      "bbox": {
+        "x": 336.5078125,
+        "y": 102,
+        "width": 606.0,
+        "height": 65
+      }
+    },
+    {
+      "text": "New Game",
+      "bbox": {
+        "x": 540.5,
+        "y": 268,
+        "width": 199.0,
+        "height": 29
+      }
+    },
+    {
+      "text": "Continue",
+      "bbox": {
+        "x": 560.5,
+        "y": 343,
+        "width": 159.0,
+        "height": 29
+      }
+    },
+    {
+      "text": "Options",
+      "bbox": {
+        "x": 571.5,
+        "y": 418,
+        "width": 137.0,
+        "height": 37
+      }
+    },
+    {
+      "text": "Quit",
+      "bbox": {
+        "x": 603.5,
+        "y": 493,
+        "width": 73.0,
+        "height": 31
+      }
+    }
+  ],
+  "menu_2.png": [
+    {
+      "text": "PAUSED",
+      "bbox": {
+        "x": 527.515625,
+        "y": 102,
+        "width": 225.0,
+        "height": 65
+      }
+    },
+    {
+      "text": "Inventory",
+      "bbox": {
+        "x": 542.0,
+        "y": 272,
+        "width": 196.0,
+        "height": 37
+      }
+    },
+    {
+      "text": "Skills",
+      "bbox": {
+        "x": 587.5,
+        "y": 345,
+        "width": 105.0,
+        "height": 31
+      }
+    },
+    {
+      "text": "Map",
+      "bbox": {
+        "x": 598.5,
+        "y": 422,
+        "width": 83.0,
+        "height": 37
+      }
+    },
+    {
+      "text": "Save Game",
+      "bbox": {
+        "x": 524.5,
+        "y": 496,
+        "width": 231.0,
+        "height": 30
+      }
+    }
+  ],
+  "menu_3.png": [
+    {
+      "text": "SKY RAIDERS",
+      "bbox": {
+        "x": 454.0,
+        "y": 102,
+        "width": 372.0,
+        "height": 65
+      }
+    },
+    {
+      "text": "Start Mission",
+      "bbox": {
+        "x": 527.5,
+        "y": 269,
+        "width": 225.0,
+        "height": 29
+      }
+    },
+    {
+      "text": "Upgrade Weapons",
+      "bbox": {
+        "x": 480.515625,
+        "y": 343,
+        "width": 319.0,
+        "height": 38
+      }
+    },
+    {
+      "text": "Settings",
+      "bbox": {
+        "x": 569.0,
+        "y": 419,
+        "width": 142.0,
+        "height": 37
+      }
+    }
+  ],
+  "sign_1.png": [
+    {
+      "text": "ITEM SHOP",
+      "bbox": {
+        "x": 80,
+        "y": 364,
+        "width": 353,
+        "height": 48
+      }
+    },
+    {
+      "text": "INN",
+      "bbox": {
+        "x": 480,
+        "y": 271,
+        "width": 85,
+        "height": 30
+      }
+    },
+    {
+      "text": "Blacksmith",
+      "bbox": {
+        "x": 880,
+        "y": 139,
+        "width": 237,
+        "height": 40
+      }
+    }
+  ],
+  "sign_2.png": [
+    {
+      "text": "Tavern",
+      "bbox": {
+        "x": 80,
+        "y": 298,
+        "width": 200,
+        "height": 45
+      }
+    },
+    {
+      "text": "GUILD HALL",
+      "bbox": {
+        "x": 480,
+        "y": 346,
+        "width": 333,
+        "height": 39
+      }
+    },
+    {
+      "text": "Exit",
+      "bbox": {
+        "x": 880,
+        "y": 381,
+        "width": 87,
+        "height": 48
+      }
+    }
+  ],
+  "sign_3.png": [
+    {
+      "text": "Potions",
+      "bbox": {
+        "x": 80,
+        "y": 305,
+        "width": 180,
+        "height": 35
+      }
+    },
+    {
+      "text": "Armory",
+      "bbox": {
+        "x": 478,
+        "y": 282,
+        "width": 187,
+        "height": 49
+      }
+    },
+    {
+      "text": "Town Square",
+      "bbox": {
+        "x": 880,
+        "y": 376,
+        "width": 306,
+        "height": 52
+      }
+    }
+  ],
+  "dialog_1.png": [
+    {
+      "text": "Old Man",
+      "bbox": {
+        "x": 100,
+        "y": 496,
+        "width": 128,
+        "height": 23
+      }
+    },
+    {
+      "text": "It's dangerous to travel alone.",
+      "bbox": {
+        "x": 100,
+        "y": 553,
+        "width": 461,
+        "height": 29
+      }
+    },
+    {
+      "text": "Take this map with you.",
+      "bbox": {
+        "x": 100,
+        "y": 601,
+        "width": 367,
+        "height": 29
+      }
+    }
+  ],
+  "dialog_2.png": [
+    {
+      "text": "Merchant",
+      "bbox": {
+        "x": 100,
+        "y": 496,
+        "width": 144,
+        "height": 23
+      }
+    },
+    {
+      "text": "Welcome, adventurer!",
+      "bbox": {
+        "x": 100,
+        "y": 553,
+        "width": 338,
+        "height": 29
+      }
+    },
+    {
+      "text": "Would you like to buy something?",
+      "bbox": {
+        "x": 100,
+        "y": 601,
+        "width": 516,
+        "height": 29
+      }
+    }
+  ],
+  "dialog_3.png": [
+    {
+      "text": "Captain Eldoria",
+      "bbox": {
+        "x": 100,
+        "y": 496,
+        "width": 237,
+        "height": 29
+      }
+    },
+    {
+      "text": "The bridge to the north has collapsed.",
+      "bbox": {
+        "x": 100,
+        "y": 553,
+        "width": 581,
+        "height": 29
+      }
+    },
+    {
+      "text": "Find another way through the forest.",
+      "bbox": {
+        "x": 100,
+        "y": 601,
+        "width": 563,
+        "height": 29
+      }
+    }
+  ],
+  "subtitle_1.png": [
+    {
+      "text": "I never thought we'd make it this far.",
+      "bbox": {
+        "x": 301.5390625,
+        "y": 575,
+        "width": 677.0,
+        "height": 44
+      }
+    }
+  ],
+  "subtitle_2.png": [
+    {
+      "text": "Where were you last night?",
+      "bbox": {
+        "x": 393.0,
+        "y": 575,
+        "width": 494.0,
+        "height": 44
+      }
+    },
+    {
+      "text": "I was at home, I swear.",
+      "bbox": {
+        "x": 427.5390625,
+        "y": 631,
+        "width": 425.0,
+        "height": 43
+      }
+    }
+  ],
+  "subtitle_3.png": [
+    {
+      "text": "Get down! They're coming!",
+      "bbox": {
+        "x": 395.0078125,
+        "y": 575,
+        "width": 490.0,
+        "height": 44
+      }
+    }
+  ]
+}

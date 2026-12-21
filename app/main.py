@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
@@ -17,7 +18,8 @@ logger = logging.getLogger("albino")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    app.state.ocr_engine = create_ocr_engine(settings)
+    # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
+    app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
     app.state.translator = create_translator(settings)
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
     logger.info(
