@@ -143,7 +143,7 @@ tests/           테스트
 
 ## 개발 방식
 
-- 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **리뷰 1명 승인 + CI 통과** 후에만 머지됩니다.
+- 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **CI 통과** 후에만 머지됩니다 (승인은 필수 아님).
 - 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트)
 - 코드 규칙과 작업 흐름은 [AGENTS.md](AGENTS.md) 에 정리되어 있으며, AI 코딩 에이전트(Claude Code 등)도 같은 규칙을 따릅니다.
   Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있습니다.
