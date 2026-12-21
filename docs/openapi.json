@@ -637,6 +637,9 @@
           },
           "translator": {
             "$ref": "#/components/schemas/TranslatorStatus"
+          },
+          "stt": {
+            "$ref": "#/components/schemas/SttStatus"
           }
         },
         "type": "object",
@@ -645,7 +648,8 @@
           "version",
           "mockMode",
           "ocr",
-          "translator"
+          "translator",
+          "stt"
         ],
         "title": "HealthResponse"
       },
@@ -895,6 +899,24 @@
           "timings"
         ],
         "title": "ScreenTranslationResponse"
+      },
+      "SttStatus": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "engine"
+        ],
+        "title": "SttStatus"
       },
       "TranslationItemIn": {
         "properties": {

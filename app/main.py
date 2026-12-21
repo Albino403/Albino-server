@@ -13,6 +13,7 @@ from app.services.cache import TranslationCache
 from app.services.ocr import create_ocr_engine
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
+from app.services.stt import create_speech_recognizer
 from app.services.translation import create_translator
 
 logger = logging.getLogger("albino")
@@ -45,15 +46,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
     app.state.translator = create_translator(settings)
+    # Whisper 모델 로드도 수 초 걸린다
+    app.state.speech_recognizer = await run_in_threadpool(create_speech_recognizer, settings)
     await check_translator(app.state.translator)
     app.state.translation_cache = TranslationCache(settings.translation_cache_size)
     app.state.session_store = SessionStore(settings.session_ttl_seconds)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     logger.info(
-        "started (mock_mode=%s, ocr=%s, translator=%s)",
+        "started (mock_mode=%s, ocr=%s, translator=%s, stt=%s)",
         settings.mock_mode,
         app.state.ocr_engine.name,
         app.state.translator.provider,
+        app.state.speech_recognizer.name,
     )
     yield
 

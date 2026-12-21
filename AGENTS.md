@@ -25,7 +25,7 @@ Flutter 데스크톱 앱이 보낸 화면 캡처에서 **영어 문자와 좌표
 ## 명령어
 
 ```bash
-uv sync                                   # 의존성 (PaddleOCR 포함: uv sync --group ocr)
+uv sync                                   # 의존성 (PaddleOCR: --group ocr, Whisper: --group stt)
 uv run python scripts/check.py            # ★ 검증: format + lint + test. 끝내기 전에 반드시 통과
 uv run python scripts/check.py --fix      # 포맷·자동 수정 후 검증
 uv run pytest tests/test_api.py -q        # 일부 테스트만
@@ -36,8 +36,8 @@ uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
 
 ```txt
 app/
-  main.py               앱 생성, lifespan 에서 OCR 엔진·번역기·캐시·세션 저장소를 app.state 에 생성
-  api/deps.py           의존성 주입 (SettingsDep, OcrDep, TranslatorDep, CacheDep, SessionDep)
+  main.py               앱 생성, lifespan 에서 OCR 엔진·음성 인식·번역기·캐시·세션 저장소를 app.state 에 생성
+  api/deps.py           의존성 주입 (SettingsDep, OcrDep, SttDep, TranslatorDep, CacheDep, SessionDep)
   api/v1/*.py           엔드포인트 (prefix /api/v1)
   core/config.py        설정 (.env → Settings)
   core/errors.py        AppError + 공통 오류 응답
@@ -53,6 +53,8 @@ app/
   services/screen.py    화면 번역 translate_screen (REST /screen-translations, WS /stream 공용)
   services/stream.py    WS /stream 메시지 처리 (start/frame/stop, 최신 프레임만 처리)
   services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
+  services/stt/         SpeechRecognizer 인터페이스 + 구현 (mock, whisper) + segmenter.py (말·무음 구간)
+  services/audio_stream.py WS /audio-stream 처리 (partial 은 최신만, final 은 순서대로 번역)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록
