@@ -30,8 +30,9 @@ async def screen_translations(
     start = time.perf_counter()
     validate_languages(settings, source_language, target_language)
 
-    # 세션 연동(중복 프레임 생략)은 다음 커밋에서
-    frame = await recognize_frame(settings, engine, sessions, image, None, min_confidence)
+    frame = await recognize_frame(settings, engine, sessions, image, session_id, min_confidence)
+    # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
+    # 번역은 캐시에서 나오므로 외부 호출은 없다.
     blocks = frame.blocks
     results, translate_ms = await translate_with_cache(
         translator, cache, [b.text for b in blocks], source_language, target_language, mode
@@ -39,6 +40,7 @@ async def screen_translations(
 
     return ScreenTranslationResponse(
         frame_id=frame_id,
+        skipped=frame.skipped,
         image_width=frame.image_width,
         image_height=frame.image_height,
         blocks=[
