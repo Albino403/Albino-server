@@ -73,6 +73,10 @@ docs/                   PoC 결과 등 측정 기록
 6. push 후 PR: 제목은 이슈 제목, 본문 첫 줄 `Closes #번호`, 이슈 라벨을 그대로 붙인다.
    본문에는 요약, 변경 사항, 확인 방법, 남은 일·리뷰 포인트를 적는다.
 7. 이슈 범위 밖의 문제를 발견하면 고치지 말고 PR 본문 "남은 일"에 적는다.
+8. PR 을 올린 뒤 `gh pr checks <PR번호> --watch` 로 CI 결과를 확인하고, 실패하면 고쳐서 다시 push 한다.
+
+`main` 은 GitHub 에서 보호되어 있다: PR 로만 머지, 승인 1명, CI(`check (ubuntu-latest)`,
+`check (windows-latest)`) 통과, 리뷰 대화 해결 필수, force push·삭제 금지.
 
 ## 측정·PoC 작업
 
