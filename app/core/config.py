@@ -12,8 +12,14 @@ class Settings(BaseSettings):
 
     mock_mode: bool = True
 
+    # mock | paddleocr
     ocr_engine: str = "paddleocr"
-    translator_provider: str = "deepl"
+    ocr_det_model: str = "PP-OCRv6_small_det"
+    ocr_rec_model: str = "PP-OCRv6_small_rec"
+    # 0 이면 원본 크기로 인식, 그 외에는 긴 변을 이 값으로 축소해서 인식
+    ocr_max_side: int = 0
+    # mock | deepl | openai
+    translator_provider: str = "mock"
     deepl_api_key: str = ""
     openai_api_key: str = ""
 
