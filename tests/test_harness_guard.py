@@ -1,6 +1,7 @@
 """에이전트 하네스: .claude/hooks/guard.py 가 위험한 명령만 막는지 확인."""
 
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,14 @@ spec.loader.exec_module(guard)
 
 def run(command: str, branch, monkeypatch, cwd: str = "/repo") -> bool:
     """차단되면 True. branch 는 문자열 또는 {폴더: 브랜치} 사전."""
-    branches = branch if isinstance(branch, dict) else None
+    # Windows 에서는 경로가 \repo 처럼 바뀌므로 양쪽 모두 normpath 로 맞춰 찾는다
+    branches = (
+        {os.path.normpath(k): v for k, v in branch.items()} if isinstance(branch, dict) else None
+    )
     monkeypatch.setattr(
         guard,
         "current_branch",
-        lambda path=None: branches.get(path, "") if branches else branch,
+        lambda path=None: branches.get(os.path.normpath(path), "") if branches else branch,
     )
     try:
         guard.check_bash(command, cwd)
