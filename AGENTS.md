@@ -52,6 +52,7 @@ app/
   services/rate_limit.py 요청 제한 (/health 를 뺀 라우터에 dependencies 로 적용)
   services/screen.py    화면 번역 translate_screen (REST /screen-translations, WS /stream 공용)
   services/stream.py    WS /stream 메시지 처리 (start/frame/stop, 최신 프레임만 처리)
+  services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록
