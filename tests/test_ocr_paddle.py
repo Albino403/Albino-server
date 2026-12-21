@@ -12,28 +12,36 @@ from PIL import Image  # noqa: E402
 from app.services.ocr.paddle import PaddleOcrEngine  # noqa: E402
 
 
+def box_poly(x0, y0, x1, y1):
+    return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+
+
 class FakePredictor:
-    def __init__(self):
+    def __init__(self, result=None):
         self.seen_shape = None
+        self.result = result or {
+            "rec_texts": ["Welcome,", "adventurer!", " "],
+            "rec_scores": [0.99, 0.95, 0.1],
+            "rec_polys": [
+                box_poly(206, 294, 262, 313),
+                box_poly(266, 294, 384, 313),
+                box_poly(0, 0, 1, 1),
+            ],
+            "textline_orientation_angles": [0, 0, 0],
+        }
 
     def predict(self, arr):
         self.seen_shape = arr.shape
-        return [
-            {
-                "rec_texts": ["Welcome,", "adventurer!", " "],
-                "rec_scores": [0.99, 0.95, 0.1],
-                "rec_boxes": np.array([[206, 294, 262, 313], [266, 294, 384, 313], [0, 0, 1, 1]]),
-            }
-        ]
+        return [self.result]
 
 
-def make_engine(max_side):
+def make_engine(max_side, result=None):
     import threading
 
     engine = object.__new__(PaddleOcrEngine)
     engine.max_side = max_side
     engine._lock = threading.Lock()
-    engine._ocr = FakePredictor()
+    engine._ocr = FakePredictor(result)
     return engine
 
 

@@ -8,6 +8,7 @@ import numpy as np
 from PIL.Image import Image, Resampling
 
 from app.services.ocr.base import OcrLine
+from app.services.ocr.geometry import merge_polygons, polygon_angle, polygon_bbox
 from app.services.ocr.grouping import group_lines
 
 # 모델 서버 연결 확인(수 초)을 건너뛴다. 모델이 없으면 첫 실행 때 내려받는다.
@@ -68,15 +69,33 @@ class PaddleOcrEngine:
         with self._lock:
             result = self._ocr.predict(bgr)[0]
 
+        texts = result["rec_texts"]
+        # 방향 판별을 끄면 -1 이 들어 있다. 1 = 180도 뒤집힘
+        flips = result.get("textline_orientation_angles")
+        if flips is None or len(flips) != len(texts):
+            flips = [0] * len(texts)
         lines = []
-        for text, score, box in zip(
-            result["rec_texts"], result["rec_scores"], result["rec_boxes"], strict=True
+        for text, score, poly, flip in zip(
+            texts, result["rec_scores"], result["rec_polys"], flips, strict=True
         ):
             text = text.strip()
             if not text:
                 continue
-            x0, y0, x1, y1 = (round(float(v) / scale) for v in box)
+            points = tuple((round(float(x) / scale), round(float(y) / scale)) for x, y in poly)
+            if len(points) != 4:
+                # 4점이 아닌 상자(곡선 글자 등)는 똑바른 상자로
+                bbox = polygon_bbox(points)
+                lines.append(OcrLine(text=text, confidence=float(score), bbox=bbox))
+                continue
+            angle = polygon_angle(points, flipped=int(flip) == 1)
+            polygon = merge_polygons([points], angle)
             lines.append(
-                OcrLine(text=text, confidence=float(score), bbox=(x0, y0, x1 - x0, y1 - y0))
+                OcrLine(
+                    text=text,
+                    confidence=float(score),
+                    bbox=polygon_bbox(points),
+                    polygon=polygon,
+                    angle=angle,
+                )
             )
         return group_lines(lines)
