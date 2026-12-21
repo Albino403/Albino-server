@@ -6,7 +6,8 @@
 
 - 기본값: **`STT_MODEL=base.en`**
   - 문장 하나(1.5~3.4초 분량) 인식 중앙값 **247ms** (최대 302ms), 단어 오류율(WER) 2.6%
-  - 말이 끝난 뒤 자막(final)까지: 무음 판정 600ms + 인식 약 0.25초 + 번역 → 약 1~1.5초
+  - 말이 끝난 뒤 자막(final)까지 실측 **약 0.85초** (무음 판정 600ms + 인식, 번역은 mock).
+    실제 번역기를 쓰면 번역 시간(보통 0.3~1초)이 더해진다
 - `tiny.en` 은 117ms 로 더 빠르고 이번 문장에서는 정확도도 비슷했다. 실제 게임 음성(배경음 섞임)으로 다시 비교할 것
 - `small.en` 은 894ms 로 느린데 이 문장들에서는 더 정확하지도 않았다 → 서버 기본값으로 부적합
 - API 비용 없음. 모델은 첫 실행 때 내려받는다 (tiny 75MB, base 145MB, small 480MB 정도)
@@ -26,6 +27,23 @@ macOS `say` 로 읽힌 게임·영상 대사 8문장 × 음성 2개(Samantha en_
 - WER 오류는 대부분 표기 차이다: "three" → "3", "space bar" → "spacebar", "Quest" → "request".
 - 시스템 기본 음성이 한국어면 `say` 가 영어를 한국어 억양으로 읽어 WER 이 0.4~0.9 로 나빠졌다.
   스크립트는 영어 음성을 고정한다 (`--voice`).
+
+## 실시간 경로 확인 (WS /audio-stream)
+
+서버를 `MOCK_MODE=false STT_ENGINE=whisper TRANSLATOR_PROVIDER=mock` 으로 띄우고, 두 문장(사이 1초 무음)을
+200ms 조각으로 실제 속도에 맞춰 보냈다.
+
+| 문장 | 말 구간 | final 도착 | 말 끝 → final |
+| --- | --- | --- | --- |
+| The dragon is sleeping in the northern cave. | 0~2010ms | 2892ms | 882ms |
+| Quest complete, return to the village elder for your reward. | 3240~6480ms | 7332ms | 852ms |
+
+partial 은 말하는 동안 약 1초마다 왔다 ("Quest complete." → "… return to the villain" → …).
+
+처음에는 Segmenter 가 말 구간만 잘라 넘겨서 첫·끝 단어를 놓쳤다
+("dragon is sleeping in the northern Cape."). 소리가 작은 말 끝(cave 의 v)이 문턱 아래로 잘리고,
+말 바로 앞에 여백이 없으면 Whisper 가 첫 단어를 빠뜨렸다. 인식기에 앞 150ms(모자라면 무음으로 채움)와
+뒤 300ms 를 붙여 넘기도록 고친 뒤 두 문장 모두 정확히 나왔다.
 
 ## 측정 방법
 
