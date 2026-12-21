@@ -1,69 +1,153 @@
 # Albino Server
 
-Flutter 앱이 보낸 화면 캡처에서 영어 문자와 좌표를 인식(OCR)하고 한국어로 번역해 돌려주는 백엔드.
+> 영어로 된 게임·영상 화면을 실시간으로 인식해서, **원래 위치에 한국어 번역을 겹쳐 보여주는** 화면 번역 서비스의 백엔드
 
-- Python 3.11 + FastAPI
-- OCR: PaddleOCR (PoC 예정) · 번역: DeepL 또는 OpenAI (PoC 후 선택)
-- 현재는 **Mock 모드**로 고정 응답을 반환한다 (Flutter 선행 연동용)
+<p>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="PaddleOCR" src="https://img.shields.io/badge/OCR-PaddleOCR-0062B0">
+  <a href="https://github.com/Albino403/Albino-server/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Albino403/Albino-server/actions/workflows/ci.yml/badge.svg"></a>
+</p>
 
-## 실행
+## 소개
 
-[uv](https://docs.astral.sh/uv/) 사용 (Python 3.11 자동 설치):
+해외 게임을 하거나 자막 없는 영상을 볼 때, 화면 속 영어(메뉴, 간판, NPC 대화, 자막)를 하나하나 번역기에 옮겨 적기는 번거롭습니다.
+
+**Albino**는 Windows 데스크톱 앱(Flutter)이 화면을 캡처하면, 서버가 영어 문장과 그 위치를 찾아 한국어로 번역하고,
+앱이 **원래 글자가 있던 자리에 번역문을 투명 오버레이로 덮어** 보여줍니다. 게임이나 영상을 멈추지 않고 그대로 읽을 수 있습니다.
+
+이 저장소는 그중 **OCR + 번역을 담당하는 백엔드 서버**입니다.
+
+## 동작 흐름
+
+```mermaid
+sequenceDiagram
+    participant App as Flutter 앱 (Windows)
+    participant API as Albino Server
+    participant OCR as PaddleOCR
+    participant TR as 번역기 (DeepL / OpenAI)
+
+    App->>App: 화면 캡처 (0.5~1초 주기)
+    App->>API: POST /api/v1/screen-translations (이미지)
+    API->>OCR: 문자 인식
+    OCR-->>API: 문장 + 좌표(bbox) + 신뢰도
+    API->>API: 저신뢰 결과 제거, 번역 캐시 확인
+    API->>TR: 캐시에 없는 문장만 묶어서 번역
+    TR-->>API: 한국어 번역
+    API-->>App: 원문 + 번역문 + 원본 기준 좌표
+    App->>App: 투명 오버레이로 번역문 표시
+```
+
+- 서버는 **원본 프레임 기준 픽셀 좌표**만 돌려주고, 화면 위치 변환과 오버레이 표시는 앱이 맡습니다.
+- 캡처 이미지는 메모리에서만 처리하고 **저장하지 않습니다.** 번역 API 키도 서버에만 둡니다.
+- 목표: 캡처부터 번역 표시까지 **3초 이내**
+
+## 주요 기능
+
+| 기능 | 설명 | 상태 |
+| --- | --- | --- |
+| 문자·좌표 인식 | 캡처 이미지에서 영어 문장, 신뢰도, 위치(bbox) 추출 | ✅ PaddleOCR 연동 ([#1](https://github.com/Albino403/Albino-server/issues/1)) |
+| 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
+| 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | 🚧 번역기 선정 중 ([#3](https://github.com/Albino403/Albino-server/issues/3), [#4](https://github.com/Albino403/Albino-server/issues/4)) |
+| 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 | 📋 [#5](https://github.com/Albino403/Albino-server/issues/5) |
+| Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
+| 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기 | 📋 P1 |
+| 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
+
+✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
+
+## OCR 성능
+
+PP-OCRv6 small 모델 기준, 1280×720 화면 한 장을 **CPU만으로 약 0.64초**에 처리합니다 (Apple Silicon Mac).
+게임 메뉴·간판·대화창·자막 테스트 이미지 12장의 문장 36개를 모두 정확히 인식했습니다.
+
+| 모델 | 처리 시간 | 정확도 |
+| --- | --- | --- |
+| PP-OCRv6 medium (기본 모델) | 2.4초 | 36/36 |
+| **PP-OCRv6 small (사용)** | **0.64초** | **36/36** |
+| PP-OCRv6 tiny | 0.29초 | 35/36 |
+
+자세한 측정 방법과 결과: [docs/ocr-poc.md](docs/ocr-poc.md)
+
+## 기술 스택
+
+| 구분 | 사용 |
+| --- | --- |
+| 서버 | Python 3.11, FastAPI, Uvicorn |
+| OCR | PaddleOCR (PP-OCRv6) |
+| 번역 | DeepL 또는 OpenAI (비교 후 선정), 서버 메모리 LRU 캐시 |
+| 개발 도구 | uv, ruff, pytest, GitHub Actions |
+| 클라이언트 | Flutter (Windows), 별도 저장소 |
+
+## API
+
+Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전체 문서를 볼 수 있습니다.
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/health` | 서버·OCR·번역기 상태 |
+| POST | `/ocr` | 이미지 → 문장, 신뢰도, bbox |
+| POST | `/translations` | 문장 묶음 번역 |
+| POST | `/screen-translations` | OCR + 번역을 한 번에 |
+| DELETE | `/sessions/{sessionId}` | 번역 세션 종료 |
+
+<details>
+<summary>응답 예시 — <code>POST /screen-translations</code></summary>
+
+```json
+{
+  "frameId": "f-000123",
+  "imageWidth": 1280,
+  "imageHeight": 720,
+  "blocks": [
+    {
+      "id": "b1",
+      "text": "Welcome, adventurer!",
+      "translatedText": "환영합니다, 모험가님!",
+      "confidence": 0.97,
+      "bbox": { "x": 412, "y": 588, "width": 356, "height": 38 }
+    }
+  ],
+  "timings": { "decodeMs": 8, "ocrMs": 412, "translateMs": 230, "totalMs": 655 }
+}
+```
+
+오류는 `{"error": {"code": "PAYLOAD_TOO_LARGE", "message": "..."}}` 형식으로 반환합니다.
+</details>
+
+## 빠른 시작
 
 ```bash
-brew install uv          # Windows: winget install astral-sh.uv
-uv sync                  # 가상환경(.venv) 생성 + 의존성 설치
-cp .env.example .env     # 환경변수 (API 키는 여기에만)
+# uv 설치: macOS `brew install uv` / Windows `winget install astral-sh.uv`
+uv sync                    # PaddleOCR 까지: uv sync --group ocr
+cp .env.example .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-- API 문서: http://localhost:8000/docs
-- 헬스체크: http://localhost:8000/api/v1/health
-- 같은 와이파이의 Flutter 팀은 `http://<내 PC IP>:8000` 으로 접속
+- 기본은 **Mock 모드**(고정 응답)입니다. 실제 OCR은 `.env` 에서 `MOCK_MODE=false` 로 바꾸세요.
+- 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 
-## 테스트 / 린트
-
-```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format .
-```
-
-## 엔드포인트 (`/api/v1`)
-
-| 메서드 | 경로 | 설명 | 상태 |
-| --- | --- | --- | --- |
-| GET | `/health` | 서버·OCR·번역기 상태 | 완료 |
-| POST | `/ocr` | 이미지 → 문장·신뢰도·bbox | Mock |
-| POST | `/translations` | 묶음 번역 + LRU 캐시 | Mock 번역기 |
-| POST | `/screen-translations` | OCR + 번역 통합 | Mock |
-| DELETE | `/sessions/{sessionId}` | 세션 종료 (204) | 스텁 |
-
-오류는 `{"error": {"code": "...", "message": "..."}}` 형식으로 반환한다.
-
-## 구조
+## 프로젝트 구조
 
 ```txt
 app/
-  main.py                 # 앱 생성, 라이프사이클(엔진·번역기·캐시 초기화)
-  api/
-    deps.py               # 의존성 주입
-    v1/                   # 엔드포인트
-  core/
-    config.py             # .env 설정
-    errors.py             # 공통 오류 규격
-  services/
-    image.py              # 업로드 이미지 검증·디코딩 (디스크 저장 없음)
-    cache.py              # 번역 LRU 캐시
-    ocr/                  # OcrEngine 인터페이스 + mock (paddle 추가 예정)
-    translation/          # Translator 인터페이스 + mock (deepl/openai 추가 예정)
-  schemas/                # 요청·응답 DTO (JSON은 camelCase)
-tests/
-  images/                 # OCR 테스트 이미지
+  api/v1/        엔드포인트
+  services/ocr/  OCR 엔진 (PaddleOCR, Mock)
+  services/translation/  번역기 (DeepL·OpenAI 예정, Mock) + 캐시
+  schemas/       요청·응답 형식
+  core/          설정, 공통 오류
+scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
+docs/            PoC 측정 결과
+tests/           테스트
 ```
 
-## 다음 작업
+## 개발 방식
 
-- OCR PoC: `services/ocr/paddle.py` 에 `OcrEngine` 구현 후 `create_ocr_engine` 에 연결
-- 번역 PoC: `services/translation/deepl.py`, `openai.py` 에 `Translator` 구현 후 `create_translator` 에 연결
-- 중복 프레임 처리(`skipped` / `changed`), 세션 저장소, 요청 제한
+- 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **리뷰 1명 승인 + CI 통과** 후에만 머지됩니다.
+- 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트)
+- 코드 규칙과 작업 흐름은 [AGENTS.md](AGENTS.md) 에 정리되어 있으며, AI 코딩 에이전트(Claude Code 등)도 같은 규칙을 따릅니다.
+  Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있습니다.
+
+## 팀
+
+**Albino** — 아이디어 페스티벌 출품 프로젝트 · 백엔드 2명 + Flutter 앱 팀
