@@ -75,7 +75,7 @@ docs/                   PoC 결과 등 측정 기록
 7. 이슈 범위 밖의 문제를 발견하면 고치지 말고 PR 본문 "남은 일"에 적는다.
 8. PR 을 올린 뒤 `gh pr checks <PR번호> --watch` 로 CI 결과를 확인하고, 실패하면 고쳐서 다시 push 한다.
 
-`main` 은 GitHub 에서 보호되어 있다: PR 로만 머지, 승인 1명, CI(`check (ubuntu-latest)`,
+`main` 은 GitHub 에서 보호되어 있다: PR 로만 머지, CI(`check (ubuntu-latest)`,
 `check (windows-latest)`) 통과, 리뷰 대화 해결 필수, force push·삭제 금지.
 
 ## 측정·PoC 작업
