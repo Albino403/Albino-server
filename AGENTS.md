@@ -50,6 +50,8 @@ app/
   services/session.py   세션 저장소 (sessionId → 직전 프레임 해시·문장, TTL 만료)
   services/image.py     업로드 검사·해시·디코딩 (이미지는 메모리에서만 다룬다)
   services/rate_limit.py 요청 제한 (/health 를 뺀 라우터에 dependencies 로 적용)
+  services/screen.py    화면 번역 translate_screen (REST /screen-translations, WS /stream 공용)
+  services/stream.py    WS /stream 메시지 처리 (start/frame/stop, 최신 프레임만 처리)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
 docs/                   제품 소개, PoC 결과 등 측정 기록
