@@ -3,13 +3,18 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.api.deps import OcrDep, SessionDep, SettingsDep
+from app.schemas.common import error_responses
 from app.schemas.ocr import OcrResponse, OcrTimings
 from app.services.frame import recognize_frame
 
 router = APIRouter(tags=["ocr"])
 
 
-@router.post("/ocr", response_model=OcrResponse)
+@router.post(
+    "/ocr",
+    response_model=OcrResponse,
+    responses=error_responses(400, 413, 415, 422, 429, 500, 503, 504),
+)
 async def ocr(
     settings: SettingsDep,
     engine: OcrDep,

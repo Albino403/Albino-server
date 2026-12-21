@@ -82,6 +82,7 @@ PP-OCRv6 small 모델 기준, 1280×720 화면 한 장을 **CPU만으로 약 0.6
 ## API
 
 Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전체 문서를 볼 수 있습니다.
+API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 합의·지연 측정은 [`docs/flutter-integration.md`](docs/flutter-integration.md).
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
@@ -159,7 +160,7 @@ app/
   services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 검증
+scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 지연 측정, OpenAPI 생성, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
