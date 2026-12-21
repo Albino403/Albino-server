@@ -54,6 +54,7 @@ sequenceDiagram
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기, 밀리면 최신 프레임만 처리 | ✅ [#11](https://github.com/Albino403/Albino-server/issues/11) |
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
+| 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
 | 실시간 음성 자막 | 소리 → 음성 인식 → 번역 자막 | 📋 P1 |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
@@ -164,6 +165,7 @@ app/
   services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   services/screen.py     화면 번역 (OCR + 번역), REST·WS 공용
   services/stream.py     WebSocket 스트림 (최신 프레임만 처리)
+  services/language.py   원본 언어 판별 (문자 체계)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         테스트 이미지 생성, OCR·번역 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증

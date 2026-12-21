@@ -7,10 +7,16 @@ from app.core.config import Settings
 from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTranslationResponse
 from app.services.cache import TranslationCache
 from app.services.frame import recognize_frame
+from app.services.language import UNKNOWN
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore, SessionTerms
 from app.services.translation import Translator
-from app.services.translation.service import RetryPolicy, translate_with_cache
+from app.services.translation.service import (
+    AUTO,
+    RetryPolicy,
+    translate_auto,
+    translate_with_cache,
+)
 
 
 @dataclass
@@ -40,18 +46,35 @@ async def translate_screen(
     # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
     # 번역은 캐시에서 나오므로 외부 호출은 없다.
     blocks = frame.blocks
-    results, translate_ms = await translate_with_cache(
-        svc.translator,
-        svc.cache,
-        [b.text for b in blocks],
-        source_language,
-        target_language,
-        mode,
-        RetryPolicy.from_settings(svc.settings),
-        frame.previous_texts,
-        # 세션이 있으면 고유명사 번역을 세션 안에서 일관되게 (TRN-07)
-        SessionTerms(svc.sessions, session_id) if session_id else None,
-    )
+    texts = [b.text for b in blocks]
+    policy = RetryPolicy.from_settings(svc.settings)
+    # 세션이 있으면 고유명사 번역을 세션 안에서 일관되게 (TRN-07)
+    memory = SessionTerms(svc.sessions, session_id) if session_id else None
+    if source_language == AUTO:
+        results, translate_ms = await translate_auto(
+            svc.translator,
+            svc.cache,
+            texts,
+            [b.language or UNKNOWN for b in blocks],
+            svc.settings.supported_source_languages,
+            target_language,
+            mode,
+            policy,
+            frame.previous_texts,
+            memory,
+        )
+    else:
+        results, translate_ms = await translate_with_cache(
+            svc.translator,
+            svc.cache,
+            texts,
+            source_language,
+            target_language,
+            mode,
+            policy,
+            frame.previous_texts,
+            memory,
+        )
     return ScreenTranslationResponse(
         frame_id=frame_id,
         skipped=frame.skipped,
@@ -66,6 +89,7 @@ async def translate_screen(
                 bbox=b.bbox,
                 changed=b.changed,
                 cached=r.cached,
+                language=b.language,
             )
             for b, r in zip(blocks, results, strict=True)
         ],

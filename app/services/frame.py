@@ -12,6 +12,7 @@ from app.core.errors import AppError
 from app.schemas.common import BBox
 from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
+from app.services.language import detect_language
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore
 
@@ -80,6 +81,7 @@ async def recognize_frame(
             confidence=line.confidence,
             bbox=BBox(x=line.bbox[0], y=line.bbox[1], width=line.bbox[2], height=line.bbox[3]),
             changed=line.text not in previous_texts,
+            language=detect_language(line.text),
         )
         for i, line in enumerate((ln for ln in lines if ln.confidence >= threshold), start=1)
     ]
