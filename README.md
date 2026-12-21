@@ -159,6 +159,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
   서버가 시작할 때 키를 한 번 확인하고, 문제가 있으면 `/health` 의 `translator.ready` 가 `false` 가 됩니다.
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
+- **시연 서버**는 발표용 노트북에서 `uv run python scripts/serve.py` 로 띄웁니다. 설치부터 방화벽·인터넷 없는 시연까지 [`docs/deploy.md`](docs/deploy.md).
 - 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
 
 ## 프로젝트 구조
@@ -178,7 +179,7 @@ app/
   services/audio_stream.py  WebSocket 음성 자막
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
