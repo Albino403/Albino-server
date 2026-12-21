@@ -144,6 +144,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - 기본은 **Mock 모드**(고정 응답)입니다. 실제 OCR은 `uv sync --group ocr` 후 `.env` 에서 `MOCK_MODE=false` 로 바꾸세요.
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
+- 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
 
 ## 프로젝트 구조
 
@@ -157,7 +158,7 @@ app/
   services/rate_limit.py 요청 제한 (IP 별 분당 횟수)
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         테스트 이미지 생성, OCR 벤치마크, 검증
+scripts/         테스트 이미지 생성, OCR 벤치마크, 시연 전 점검, 검증
 docs/            제품 소개(product-brief), PoC 측정 결과
 tests/           테스트
 ```
