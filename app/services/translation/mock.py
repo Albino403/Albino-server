@@ -14,6 +14,12 @@ class MockTranslator:
         return True
 
     async def translate(
-        self, texts: list[str], source_language: str, target_language: str, mode: str
+        self,
+        texts: list[str],
+        source_language: str,
+        target_language: str,
+        mode: str,
+        context: list[str] | None = None,
     ) -> list[str]:
+        # 고정 응답이라 mode·context 는 쓰지 않는다 (Flutter 연동용 계약)
         return [_FIXED.get(t, t) for t in texts]

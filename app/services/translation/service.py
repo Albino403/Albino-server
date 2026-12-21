@@ -18,6 +18,24 @@ class TranslatedText:
     error: str | None = None
 
 
+# 번역기에 넘기는 문맥(TRN-04) 상한. 길면 지연·비용만 늘어서 최근 것만 쓴다
+MAX_CONTEXT_LINES = 5
+MAX_CONTEXT_CHARS = 1000
+
+
+def trim_context(context: list[str] | None) -> list[str]:
+    """빈 줄을 빼고 최근 MAX_CONTEXT_LINES 줄, 합쳐서 MAX_CONTEXT_CHARS 자까지 (뒤쪽 우선)."""
+    lines = [c.strip() for c in context or [] if c and c.strip()][-MAX_CONTEXT_LINES:]
+    kept: list[str] = []
+    total = 0
+    for line in reversed(lines):
+        if total + len(line) > MAX_CONTEXT_CHARS:
+            break
+        kept.append(line)
+        total += len(line)
+    return list(reversed(kept))
+
+
 # 잠깐 기다리면 나을 수 있는 오류만 재시도한다 (공급자 일시 장애, 시간 초과)
 RETRYABLE_STATUS = {503, 504}
 
@@ -44,19 +62,23 @@ async def call_translator(
     target: str,
     mode: str,
     policy: RetryPolicy,
+    context: list[str] | None = None,
 ) -> list[str]:
     """제한 시간을 두고 번역기를 부르고, 일시 오류면 base, base*2, ... 만큼 쉬고 재시도한다.
 
     끝까지 실패하면 마지막 오류(503 PROVIDER_UNAVAILABLE 또는 504 TIMEOUT)를 던진다.
     설정이 안 된 번역기(ready=False)는 재시도하지 않는다.
     """
+    # 문맥이 있을 때만 넘긴다 (context 를 모르는 번역기 구현도 그대로 동작)
+    extra = {"context": context} if context else {}
     if not translator.ready:
-        return await translator.translate(texts, source, target, mode)
+        return await translator.translate(texts, source, target, mode, **extra)
 
     for attempt in range(policy.max_retries + 1):
         try:
             return await asyncio.wait_for(
-                translator.translate(texts, source, target, mode), policy.timeout_seconds
+                translator.translate(texts, source, target, mode, **extra),
+                policy.timeout_seconds,
             )
         except TimeoutError:
             error = AppError(
@@ -97,8 +119,12 @@ async def translate_with_cache(
     target: str,
     mode: str,
     policy: RetryPolicy | None = None,
+    context: list[str] | None = None,
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
+
+    context(직전 문장)는 번역 품질용 참고라 캐시 키에 넣지 않는다. 같은 문장은 문맥이 달라도
+    처음 번역한 결과를 재사용한다 (넣으면 대화가 이어질 때마다 캐시가 거의 안 맞는다).
 
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
@@ -116,7 +142,13 @@ async def translate_with_cache(
     if misses:
         unique = list(misses)
         translated = await call_translator(
-            translator, unique, source, target, mode, policy or RetryPolicy()
+            translator,
+            unique,
+            source,
+            target,
+            mode,
+            policy or RetryPolicy(),
+            trim_context(context),
         )
         for text, out in zip(unique, translated, strict=True):
             cache.set(cache.key(text, source, target, mode), out)
