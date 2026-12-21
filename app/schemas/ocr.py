@@ -7,6 +7,8 @@ class OcrBlock(CamelModel):
     confidence: float
     bbox: BBox
     changed: bool = True
+    # 문자 체계로 판별한 원본 언어 (en, ko, ja, zh, ru, ..., 모르면 und) (OCR-06)
+    language: str | None = None
 
 
 class OcrTimings(CamelModel):

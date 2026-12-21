@@ -9,6 +9,8 @@ class ScreenBlock(CamelModel):
     bbox: BBox
     changed: bool = True
     cached: bool = False
+    # 판별한 원본 언어 (OCR-06). sourceLanguage=auto 면 지원 언어가 아닌 문장은 번역하지 않는다
+    language: str | None = None
 
 
 class ScreenTimings(CamelModel):
