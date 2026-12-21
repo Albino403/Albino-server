@@ -10,6 +10,8 @@ dependencies = [
     "pydantic-settings>=2.4",
     "python-multipart>=0.0.9",
     "pillow>=10.4",
+    "deepl>=2.1.0",
+    "openai>=3.74.1",
 ]
 
 [dependency-groups]
