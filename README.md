@@ -50,6 +50,7 @@ sequenceDiagram
 | 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
 | 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | ✅ DeepL·OpenAI 연결 ([#4](https://github.com/Albino403/Albino-server/issues/4)), 최종 선정은 측정 후 ([#3](https://github.com/Albino403/Albino-server/issues/3)) |
 | 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 (`sessionId` 필요, 10분 미사용 시 세션 삭제) | ✅ [#5](https://github.com/Albino403/Albino-server/issues/5) |
+| 이미지·오디오 미저장 | 화면 이미지·소리는 메모리에서만 처리하고 디스크·로그에 남기지 않음 (테스트로 확인) | ✅ [#37](https://github.com/Albino403/Albino-server/issues/37) ([docs/privacy.md](docs/privacy.md)) |
 | Mock 모드 | 고정 응답으로 앱 팀이 서버 완성 전에 연동 개발 | ✅ |
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기, 밀리면 최신 프레임만 처리 | ✅ [#11](https://github.com/Albino403/Albino-server/issues/11) |
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |

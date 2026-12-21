@@ -221,7 +221,8 @@ def main() -> None:
         print(f"| {c.icon} | {c.name} | {c.detail} |")
     failed = [c for c in checks if c.status == "fail"]
     print(f"\n{len(checks) - len(failed)}/{len(checks)} 통과")
-    print("수동 확인: 이미지 미저장(#37), Flutter 연결 지연·OCR 실패 기록(#8), 시연 서버 환경(#36)")
+    print("수동 확인: Flutter 연결 지연·OCR 실패 기록(#8), 시연 서버 환경(docs/deploy.md)")
+    print("이미지 미저장은 tests/test_no_storage.py 와 docs/privacy.md 로 확인")
     sys.exit(1 if failed else 0)
 
 
