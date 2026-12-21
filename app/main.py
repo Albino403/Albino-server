@@ -3,12 +3,14 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from starlette.formparsers import MultiPartParser
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
-from app.core.errors import register_exception_handlers
+from app.core.errors import error_body, register_exception_handlers
 from app.services.cache import TranslationCache
 from app.services.ocr import create_ocr_engine
 from app.services.rate_limit import RateLimiter
@@ -62,11 +64,40 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+def keep_uploads_in_memory(max_bytes: int) -> None:
+    """업로드 이미지가 디스크 임시 파일로 넘어가지 않게 한다 (NFR-06).
+
+    Starlette 는 업로드 파일을 1MB 까지만 메모리에 두고 넘으면 임시 파일(디스크)로 옮긴다.
+    실제 1280x720 PNG 스크린샷은 1~2MB 가 흔해서, 업로드 한도(MAX_IMAGE_BYTES)보다 크게 올린다.
+    한도를 넘는 업로드는 read_upload 가 413 으로 거절한다.
+    """
+    needed = max_bytes + 1024 * 1024  # 한도 + 여유 1MB
+    if MultiPartParser.spool_max_size < needed:
+        MultiPartParser.spool_max_size = needed
+
+
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
+    keep_uploads_in_memory(settings.max_image_bytes)
     app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
     register_exception_handlers(app)
+    body_limit = settings.max_image_bytes + 1024 * 1024
+
+    @app.middleware("http")
+    async def reject_oversized_body(request: Request, call_next):
+        """본문을 읽기 전에 Content-Length 로 너무 큰 요청을 거절한다 (NFR-06).
+
+        읽기 시작하면 Starlette 가 큰 업로드를 디스크 임시 파일로 옮기므로, 그 전에 막는다.
+        """
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > body_limit:
+            return JSONResponse(
+                status_code=413,
+                content=error_body("PAYLOAD_TOO_LARGE", f"request body exceeds {body_limit} bytes"),
+            )
+        return await call_next(request)
+
     app.include_router(api_router, prefix=settings.api_prefix)
     return app
 

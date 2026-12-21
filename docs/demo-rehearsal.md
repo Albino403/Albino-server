@@ -22,7 +22,7 @@ uv run python scripts/demo_check.py --url http://<서버 주소>:8000
 | 같은 화면 반복 시 OCR·번역 호출 감소 | 자동 (2번째 요청 skipped, OCR 0ms, 번역 캐시) + 서버 로그 `ocr skipped`, `cache hits` | 백엔드 |
 | 저신뢰 OCR 결과는 번역하지 않음 | 자동 (`minConfidence` 미만 블록 없음) · 테스트 `test_errors.py` | 백엔드 |
 | 번역 API 장애·타임아웃 시 정해진 오류 | 테스트 `test_errors.py`, `test_translation_retry.py` (실제 장애는 만들지 않음) | 백엔드 |
-| 이미지가 서버에 저장되지 않음 | #37 에서 테스트·점검 기록 | 백엔드 |
+| 이미지가 서버에 저장되지 않음 | 자동 테스트 `test_no_storage.py` + 점검 기록 [`privacy.md`](privacy.md) | 백엔드 |
 | API 키가 저장소와 앱에 없음 | 저장소: 자동 (키 모양 검색) · 앱: Flutter 팀 확인 | 백엔드 + Flutter |
 | Flutter 연결 상태 실제 지연·OCR 실패 기록 | `latency_probe.py` + 앱 측정 → [`flutter-integration.md`](flutter-integration.md) | 백엔드 + Flutter |
 | 시연 서버 환경 준비 ([`deploy.md`](deploy.md)) | #36 | 백엔드 |
