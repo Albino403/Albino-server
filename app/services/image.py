@@ -21,6 +21,19 @@ async def read_upload(upload: UploadFile, max_bytes: int) -> bytes:
     return data
 
 
+# 파일 앞부분 서명: PNG, JPEG
+_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")
+
+
+def check_image_bytes(data: bytes, max_bytes: int) -> bytes:
+    """Content-Type 이 없는 바이너리(WS /stream)용 검사: 크기 413, PNG·JPEG 서명이 아니면 415."""
+    if len(data) > max_bytes:
+        raise AppError(413, "PAYLOAD_TOO_LARGE", f"image exceeds {max_bytes} bytes")
+    if not data.startswith(_MAGIC):
+        raise AppError(415, "UNSUPPORTED_MEDIA_TYPE", "image must be PNG or JPEG")
+    return data
+
+
 def frame_hash(data: bytes) -> str:
     """같은 프레임인지 비교하기 위한 해시 (OCR-05)."""
     return hashlib.blake2b(data, digest_size=16).hexdigest()
