@@ -97,3 +97,14 @@ def test_prefetch_skips_everything():
 def test_prefetch_stt_skipped_when_not_whisper(capsys):
     assert prefetch_models.prefetch_stt(Settings(stt_engine="mock")) is True
     assert "건너뜀" in capsys.readouterr().out
+
+
+def test_overlay_hint_is_local_only_by_default():
+    hint = serve.overlay_hint(8000, "192.168.0.5", allow_remote=False)
+    assert "http://localhost:8000/overlay/<세션ID>" in hint
+    assert "192.168.0.5" not in hint
+
+
+def test_overlay_hint_shows_lan_address_when_allowed():
+    hint = serve.overlay_hint(8000, "192.168.0.5", allow_remote=True)
+    assert "http://192.168.0.5:8000/overlay/<세션ID>" in hint
