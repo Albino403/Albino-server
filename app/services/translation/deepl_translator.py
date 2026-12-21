@@ -20,8 +20,12 @@ _MODE_CONTEXT = {
 }
 
 
-def build_context(mode: str, context: list[str] | None) -> str | None:
-    parts = [_MODE_CONTEXT.get(mode, ""), *(context or [])]
+def build_context(
+    mode: str, context: list[str] | None, terms: dict[str, str] | None = None
+) -> str | None:
+    """mode 설명 + 용어 + 직전 문장. DeepL 은 용어를 강제할 수 없어 참고로만 넣는다."""
+    term_line = "Names: " + "; ".join(f"{k} = {v}" for k, v in terms.items()) if terms else ""
+    parts = [_MODE_CONTEXT.get(mode, ""), term_line, *(context or [])]
     joined = "\n".join(p for p in parts if p)
     return joined or None
 
@@ -69,6 +73,7 @@ class DeepLTranslator:
         target_language: str,
         mode: str,
         context: list[str] | None = None,
+        terms: dict[str, str] | None = None,
     ) -> list[str]:
         if not texts:
             return []
@@ -81,7 +86,7 @@ class DeepLTranslator:
                 texts,
                 source_lang=_SOURCE.get(source_language, source_language.upper()),
                 target_lang=_TARGET.get(target_language, target_language.upper()),
-                context=build_context(mode, context),
+                context=build_context(mode, context, terms),
             )
         except deepl.DeepLException as exc:
             raise self._fail(exc) from exc
