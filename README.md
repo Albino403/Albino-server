@@ -124,7 +124,8 @@ cp .env.example .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-- 기본은 **Mock 모드**(고정 응답)입니다. 실제 OCR은 `.env` 에서 `MOCK_MODE=false` 로 바꾸세요.
+- 기본은 **Mock 모드**(고정 응답)입니다. 실제 OCR은 `uv sync --group ocr` 후 `.env` 에서 `MOCK_MODE=false` 로 바꾸세요.
+  첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 
 ## 프로젝트 구조
@@ -144,9 +145,10 @@ tests/           테스트
 ## 개발 방식
 
 - 이슈 1개 = 브랜치 1개 = PR 1개. `main` 은 보호되어 **CI 통과** 후에만 머지됩니다 (승인은 필수 아님).
-- 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트)
+- 커밋 전 검증: `uv run python scripts/check.py` (포맷, 린트, 테스트). CI 도 PR 마다 같은 검사를 Ubuntu·Windows 에서 실행합니다.
 - 코드 규칙과 작업 흐름은 [AGENTS.md](AGENTS.md) 에 정리되어 있으며, AI 코딩 에이전트(Claude Code 등)도 같은 규칙을 따릅니다.
-  Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있습니다.
+  Claude Code 에서는 `/work-issue <이슈번호>` 로 이슈를 PR 까지 진행할 수 있고,
+  `.claude/settings.json` 의 hook 이 자동 포맷, 종료 전 검증, main 직접 커밋·`.env` 수정 차단을 맡습니다.
 
 ## 팀
 
