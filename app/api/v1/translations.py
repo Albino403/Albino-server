@@ -8,9 +8,12 @@ from app.schemas.translation import (
     TranslationResponse,
     TranslationTimings,
 )
+from app.services.language import detect_language
 from app.services.session import SessionTerms
 from app.services.translation.service import (
+    AUTO,
     RetryPolicy,
+    translate_auto,
     translate_with_cache,
     validate_languages,
 )
@@ -31,17 +34,34 @@ async def translations(
     sessions: SessionDep,
 ) -> TranslationResponse:
     validate_languages(settings, body.source_language, body.target_language)
-    results, translate_ms = await translate_with_cache(
-        translator,
-        cache,
-        [item.text for item in body.items],
-        body.source_language,
-        body.target_language,
-        body.mode,
-        RetryPolicy.from_settings(settings),
-        body.context,
-        SessionTerms(sessions, body.session_id) if body.session_id else None,
-    )
+    texts = [item.text for item in body.items]
+    policy = RetryPolicy.from_settings(settings)
+    memory = SessionTerms(sessions, body.session_id) if body.session_id else None
+    if body.source_language == AUTO:
+        results, translate_ms = await translate_auto(
+            translator,
+            cache,
+            texts,
+            [detect_language(t) for t in texts],
+            settings.supported_source_languages,
+            body.target_language,
+            body.mode,
+            policy,
+            body.context,
+            memory,
+        )
+    else:
+        results, translate_ms = await translate_with_cache(
+            translator,
+            cache,
+            texts,
+            body.source_language,
+            body.target_language,
+            body.mode,
+            policy,
+            body.context,
+            memory,
+        )
     return TranslationResponse(
         request_id=body.request_id,
         provider=translator.provider,

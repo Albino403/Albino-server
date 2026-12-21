@@ -158,8 +158,12 @@ def relevant_terms(terms: dict[str, str], texts: list[str]) -> dict[str, str]:
     return {k: v for k, v in terms.items() if any(k in t for t in texts)}
 
 
+# sourceLanguage 로 "auto" 를 주면 문장마다 언어를 판별한다 (OCR-06)
+AUTO = "auto"
+
+
 def validate_languages(settings: Settings, source: str, target: str) -> None:
-    if source not in settings.supported_source_languages:
+    if source != AUTO and source not in settings.supported_source_languages:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported source language: {source}")
     if target not in settings.supported_target_languages:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported target language: {target}")
@@ -227,3 +231,51 @@ async def translate_with_cache(
         )
 
     return [r for r in results if r is not None], translate_ms
+
+
+async def translate_auto(
+    translator: Translator,
+    cache: TranslationCache,
+    texts: list[str],
+    languages: list[str],
+    supported: tuple[str, ...],
+    target: str,
+    mode: str,
+    policy: RetryPolicy | None = None,
+    context: list[str] | None = None,
+    memory: TermMemory | None = None,
+    terms: dict[str, str] | None = None,
+) -> tuple[list[TranslatedText], int]:
+    """sourceLanguage=auto: 판별한 언어별로 묶어 번역한다 (OCR-06).
+
+    - 목표 언어와 같은 문장(예: 화면에 이미 있는 한국어)은 번역하지 않는다 → text None (원문 유지)
+    - 지원하지 않는 언어·판별 불가는 번역하지 않는다 → text None, error UNSUPPORTED_LANGUAGE
+    """
+    results = [TranslatedText(None, cached=False) for _ in texts]
+    groups: dict[str, list[int]] = {}
+    for i, lang in enumerate(languages):
+        if lang == target:
+            continue
+        if lang not in supported:
+            results[i] = TranslatedText(None, cached=False, error="UNSUPPORTED_LANGUAGE")
+            continue
+        groups.setdefault(lang, []).append(i)
+
+    total_ms = 0
+    for lang, idxs in groups.items():
+        out, ms = await translate_with_cache(
+            translator,
+            cache,
+            [texts[i] for i in idxs],
+            lang,
+            target,
+            mode,
+            policy,
+            context,
+            memory,
+            terms,
+        )
+        total_ms += ms
+        for i, r in zip(idxs, out, strict=True):
+            results[i] = r
+    return results, total_ms
