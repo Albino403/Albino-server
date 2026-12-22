@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     ocr_engine: str = "paddleocr"
     ocr_det_model: str = "PP-OCRv6_small_det"
     ocr_rec_model: str = "PP-OCRv6_small_rec"
-    # 0 이면 원본 크기로 인식, 그 외에는 긴 변을 이 값으로 축소해서 인식
-    ocr_max_side: int = 0
+    # 긴 변을 이 값(px)으로 축소해서 인식한다. 0 이면 원본 크기. 좌표는 항상 원본 기준으로 반환.
+    # 640: 1280×720 기준 0.64초 → 0.29초, 문장 36/36 → 35/36 (docs/ocr-poc.md, #57)
+    ocr_max_side: int = 640
     # 뒤집힌(180도)·세로 글자 방향 판별 (OCR-08). 속도 차이는 거의 없다 (docs/ocr-poc.md)
     ocr_textline_orientation: bool = True
     # mock | deepl | openai
