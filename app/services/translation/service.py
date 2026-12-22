@@ -45,6 +45,9 @@ def trim_context(context: list[str] | None) -> list[str]:
 
 # 잠깐 기다리면 나을 수 있는 오류만 재시도한다 (공급자 일시 장애, 시간 초과)
 RETRYABLE_STATUS = {503, 504}
+# 상한까지 이보다 적게 남았으면 부르지 않는다. 이 시간 안에 끝나는 번역 호출은 없고,
+# Windows 타이머(약 15ms 단위)가 조금 일찍 깨어나 남는 몇 ms 로 헛호출하지 않게 한다
+MIN_CALL_SECONDS = 0.05
 
 
 @dataclass(frozen=True)
@@ -85,7 +88,7 @@ async def _with_retry(
 
     for attempt in range(policy.max_retries + 1):
         remaining = policy.remaining()
-        if remaining <= 0:
+        if remaining < MIN_CALL_SECONDS:
             # 나눠 보내기·언어별 번역에서 앞 호출이 상한을 다 쓴 경우
             raise AppError(504, "TIMEOUT", "translation deadline exceeded")
         timeout = min(policy.timeout_seconds, remaining)
@@ -100,7 +103,11 @@ async def _with_retry(
             error = exc
         delay = policy.base_delay_seconds * 2**attempt
         # 키 오류처럼 번역기가 스스로 사용 불가로 바뀌었거나, 쉬고 나면 상한이면 더 기다리지 않는다
-        if attempt == policy.max_retries or not translator.ready or policy.remaining() <= delay:
+        if (
+            attempt == policy.max_retries
+            or not translator.ready
+            or policy.remaining() < delay + MIN_CALL_SECONDS
+        ):
             raise error
         logger.warning(
             "translator %s failed (%s), retry %d/%d in %.1fs",
