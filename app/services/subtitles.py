@@ -4,13 +4,18 @@
 
 - 화면 번역: 새로 나타난 문장(changed)의 번역만 (같은 메뉴가 계속 보여도 반복하지 않게)
 - 음성 자막: 확정된 문장(final)
+시청자용 낭독 페이지(#52)는 sessionId 대신 읽기 전용 토큰으로 같은 자막을 받는다.
 메모리에만 두고, 보는 페이지가 없고 오래 쓰지 않은 세션은 지운다. 이미지·오디오는 받지 않는다.
 """
 
 import asyncio
+import base64
 import contextlib
+import hashlib
+import hmac
 import itertools
 import json
+import secrets
 import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -49,12 +54,28 @@ class SubtitleHub:
         history: int = 20,
         ttl_seconds: float = 600,
         clock: Callable[[], float] = time.monotonic,
+        secret: bytes | None = None,
     ) -> None:
         self._history = history
         self._ttl = ttl_seconds
         self._clock = clock
         self._channels: dict[str, _Channel] = {}
         self._ids = itertools.count(1)
+        # 읽기 토큰용 비밀값. 메모리에만 두므로 서버를 다시 시작하면 토큰(낭독 주소)이 바뀐다
+        self._secret = secret if secret is not None else secrets.token_bytes(32)
+        self._tokens: dict[str, str] = {}  # 읽기 토큰 → sessionId
+
+    def read_token(self, session_id: str) -> str:
+        """시청자에게 줄 읽기 전용 토큰 (#52). 토큰으로 sessionId 를 알아낼 수 없다."""
+        digest = hmac.new(self._secret, session_id.encode(), hashlib.sha256).digest()
+        return base64.urlsafe_b64encode(digest[:16]).decode().rstrip("=")
+
+    def session_for_token(self, token: str) -> str | None:
+        """토큰의 sessionId. 지금 자막 모음에 없는 세션(또는 틀린 토큰)이면 None."""
+        session_id = self._tokens.get(token)
+        if session_id is None or session_id not in self._channels:
+            return None
+        return session_id
 
     def _channel(self, session_id: str) -> _Channel:
         now = self._clock()
@@ -62,6 +83,7 @@ class SubtitleHub:
         channel = self._channels.get(session_id)
         if channel is None:
             channel = self._channels[session_id] = _Channel(deque(maxlen=self._history))
+            self._tokens[self.read_token(session_id)] = session_id
         channel.last_seen = now
         return channel
 
@@ -73,6 +95,7 @@ class SubtitleHub:
         ]
         for sid in idle:
             del self._channels[sid]
+            self._tokens.pop(self.read_token(sid), None)
 
     def publish(self, session_id: str, kind: Kind, text: str, translated: str | None) -> Subtitle:
         subtitle = Subtitle(next(self._ids), kind, text, translated)
@@ -83,6 +106,10 @@ class SubtitleHub:
                 queue.get_nowait()
             queue.put_nowait(subtitle)
         return subtitle
+
+    def open(self, session_id: str) -> None:
+        """자막이 나오기 전에 세션을 만들어 둔다 (낭독 주소를 먼저 알려 줄 때)."""
+        self._channel(session_id)
 
     def recent(self, session_id: str) -> list[Subtitle]:
         channel = self._channels.get(session_id)
@@ -113,15 +140,28 @@ def sse_message(subtitle: Subtitle) -> str:
     return f"event: subtitle\nid: {subtitle.id}\ndata: {data}\n\n"
 
 
-async def subtitle_events(
-    hub: SubtitleHub, session_id: str, keepalive: float = KEEPALIVE_SECONDS
-) -> AsyncIterator[str]:
-    """Server-Sent Events 본문. 연결한 뒤에 나온 새 자막만 보낸다 (지난 자막은 다시 띄우지 않는다).
+def sse_history(subtitles: list[Subtitle]) -> str:
+    data = json.dumps([s.to_json() for s in subtitles], ensure_ascii=False)
+    return f"event: history\ndata: {data}\n\n"
 
+
+async def subtitle_events(
+    hub: SubtitleHub,
+    session_id: str,
+    keepalive: float = KEEPALIVE_SECONDS,
+    history: bool = False,
+) -> AsyncIterator[str]:
+    """Server-Sent Events 본문. 연결한 뒤에 나온 새 자막을 보낸다.
+
+    history=True 면 먼저 최근 자막 목록을 `event: history` 로 한 번 보낸다 (낭독 페이지용).
+    구독을 시작한 뒤에 목록을 읽으므로 그 사이에 나온 자막이 빠지거나 두 번 오지 않는다.
     페이지가 연결을 끊으면 StreamingResponse 가 이 생성기를 취소하고, with 블록이 구독을 정리한다.
     """
     with hub.listen(session_id) as queue:
-        yield ": connected\n\n"  # 헤더를 바로 보내 페이지가 연결됐음을 알게 한다
+        if history:
+            yield sse_history(hub.recent(session_id))
+        else:
+            yield ": connected\n\n"  # 헤더를 바로 보내 페이지가 연결됐음을 알게 한다
         while True:
             try:
                 subtitle = await asyncio.wait_for(queue.get(), keepalive)
