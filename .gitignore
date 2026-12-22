@@ -19,3 +19,8 @@ venv/
 
 # Claude Code 개인 설정 (팀 공용은 .claude/settings.json)
 .claude/settings.local.json
+
+# 실제 게임·영상 스크린샷은 저작권 때문에 커밋하지 않는다 (정답 라벨·설명만 커밋, #7)
+tests/images/real/*
+!tests/images/real/README.md
+!tests/images/real/labels.json

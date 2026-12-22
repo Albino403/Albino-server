@@ -41,5 +41,13 @@ uv run python scripts/demo_check.py --url http://<서버 주소>:8000
 | 날짜 | 환경 | 결과 | 메모 |
 | --- | --- | --- | --- |
 | 2026-12-21 | 개발 Mac (M3 Pro), PaddleOCR CPU, 번역 mock, 로컬 | 8/8 (번역은 mock 이라 ⚠️) | 문장 36/36, 위치 36/36, OCR+번역 중앙값 820ms, 같은 화면 2번째 OCR 0ms |
+| 2026-12-22 | 같은 Mac, PaddleOCR CPU `OCR_MAX_SIDE=640`, 번역 mock, 로컬 | 8/8 (번역은 mock 이라 ⚠️) | 문장 35/36, 위치 33/36, OCR+번역 중앙값 479ms (최대 496ms), 같은 화면 2번째 OCR 0ms. 오류 처리·이미지 미저장·번역 상한 테스트 36개 통과 |
+
+2026-12-22 정확도 차이는 640px 축소에서만 나온다 (축소 없이는 36/36 · 36/36):
+
+- `dialog_3.png` "The bridge to the north has collapsed." → 끝의 마침표를 놓침
+- `menu_2.png` "Map", `sign_3.png` "Potions" → 상자가 실제보다 위아래로 커서 IoU 0.48 · 0.49 (기준 0.5)
+
+오버레이가 원문을 가리는 데는 문제없는 수준이지만, 작은 글자·고해상도 캡처에서는 더 커질 수 있다 → #65 에서 확인.
 
 <!-- TODO(#9): 실제 번역기·Flutter 연결 리허설 결과를 추가한다 -->
