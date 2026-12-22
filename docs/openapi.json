@@ -426,7 +426,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Server-Sent Events. `event: subtitle`, `data: {\"id\", \"kind\": \"screen\"|\"speech\", \"text\", \"translated\"}`. 연결한 뒤의 새 자막만 보낸다. 15초마다 `: ping` 주석 줄.",
+            "description": "Server-Sent Events. `event: subtitle`, `data: {\"id\", \"kind\": \"screen\"|\"speech\", \"text\", \"translated\"}`. 연결한 뒤의 새 자막만 보낸다. 번역이 끝나면 `event: clear` (자막 지우기). 15초마다 `: ping` 주석 줄.",
             "content": {
               "text/event-stream": {}
             }
@@ -570,7 +570,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Server-Sent Events. 처음에 `event: history` (최근 자막 배열) 한 번, 이후 새 자막마다 `event: subtitle`. 형식은 /subtitles/{sessionId}/events 와 같다.",
+            "description": "Server-Sent Events. 처음에 `event: history` (최근 자막 배열) 한 번, 이후 새 자막마다 `event: subtitle`, 번역이 끝나면 `event: clear`. 형식은 /subtitles/{sessionId}/events 와 같다.",
             "content": {
               "text/event-stream": {}
             }
