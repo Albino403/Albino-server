@@ -17,6 +17,7 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 자막 웹 주소 | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`·`/audio-stream` 에 같은 값을 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)) | ☐ |
 | 낭독 주소 | 번역을 시작하면 `GET /api/v1/subtitles/{sessionId}/read-url` 의 `url` 을 스트리머에게 보여 주고 복사 버튼 제공 (서버 재시작 시 바뀜, [read-page.md](read-page.md)) | ☐ |
 | 오류 형식 | `{"error": {"code", "message"}}`. 코드 표는 [README](../README.md#오류) | ☐ |
+| 번역 실패·시간 초과 | 화면 번역(`/screen-translations`, WS `/stream`)은 번역기가 느리거나 장애여도 **200**. 번역 못 한 block 만 `translatedText: null` + `error`(`TIMEOUT` / `PROVIDER_UNAVAILABLE`) → 그 문장은 원문 유지. 번역은 최대 1.5초 (#64) | ☐ |
 | 요청 제한 | IP 당 분당 120회, 넘으면 429 + `Retry-After`(초) | ☐ |
 | 디버그 시간 | 응답 `timings` (decodeMs, ocrMs, translateMs, totalMs) | ☐ |
 | 기본 흐름 | 통합(`/screen-translations`) vs 분리(`/ocr` → `/translations`) → 아래 측정으로 결정 | ☐ |
