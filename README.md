@@ -78,7 +78,7 @@ PP-OCRv6 small 모델로 화면을 긴 변 640px 로 줄여 인식합니다 (`OC
 | **PP-OCRv6 small, 640 축소 (사용)** | **0.29초** | **35/36** |
 | PP-OCRv6 tiny | 0.29초 | 35/36 |
 
-자세한 측정 방법과 결과: [docs/ocr-poc.md](docs/ocr-poc.md)
+자세한 측정 방법과 결과: [docs/ocr-poc.md](docs/ocr-poc.md). 발표용 Windows 노트북 측정 절차: [docs/windows-measurement.md](docs/windows-measurement.md)
 
 ## 기술 스택
 

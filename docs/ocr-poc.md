@@ -161,6 +161,8 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 ### 측정 절차 (팀원 PC 포함)
 
+Windows 노트북은 설치부터 지연 측정·결과 판단까지 [`windows-measurement.md`](windows-measurement.md) 를 따른다.
+
 1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
 2. 실행 (Windows·Intel·AMD 같은 x86 PC 는 `--mkldnn both` 로 oneDNN 끔·켬을 함께 잰다, #71):
    ```bash
