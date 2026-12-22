@@ -43,4 +43,4 @@ uv run --group ocr python scripts/ocr_real_benchmark.py --dump   # 이미지별 
 uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # x86(Windows) PC: oneDNN 끔·켬 비교 (#71)
 ```
 
-결과 표는 `docs/ocr-poc.md` 의 "실제 스크린샷" 절에 붙인다.
+결과 표는 `docs/ocr-poc.md` 의 "실제 스크린샷" 절에 붙인다. Windows 노트북 전체 절차는 [`docs/windows-measurement.md`](../../../docs/windows-measurement.md).
