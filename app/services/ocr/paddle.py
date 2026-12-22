@@ -10,6 +10,7 @@ from PIL.Image import Image, Resampling
 from app.services.ocr.base import OcrLine
 from app.services.ocr.geometry import merge_polygons, polygon_angle, polygon_bbox
 from app.services.ocr.grouping import group_lines
+from app.services.ocr.scaling import shrink_scale
 
 # 모델 서버 연결 확인(수 초)을 건너뛴다. 모델이 없으면 첫 실행 때 내려받는다.
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
@@ -27,17 +28,20 @@ class PaddleOcrEngine:
         max_side: int = 0,
         textline_orientation: bool = True,
         enable_mkldnn: bool = False,
+        min_scale: float = 0.0,
     ) -> None:
         """max_side > 0 이면 긴 변을 max_side 로 축소해서 인식한다 (좌표는 원본 기준).
 
         textline_orientation: 글자 줄마다 0/180도 방향을 판별해 뒤집힌 글자도 읽는다 (OCR-08).
         enable_mkldnn: oneDNN CPU 가속. x86 CPU 에서 추론이 실패하는 문제가 있어 기본은 끈다 (#71).
+        min_scale: 이 배율보다 작게는 줄이지 않는다. 큰 화면의 작은 글자를 지킨다 (#65). 0 = 끔.
         """
         from paddleocr import PaddleOCR  # 무거운 import 라 생성 시점에만
 
         self.det_model = det_model
         self.rec_model = rec_model
         self.max_side = max_side
+        self.min_scale = min_scale
         self.textline_orientation = textline_orientation
         self._lock = threading.Lock()  # Paddle predictor 는 동시 호출에 안전하지 않다
         self._ocr = PaddleOCR(
@@ -62,9 +66,8 @@ class PaddleOcrEngine:
         return True
 
     def recognize(self, image: Image) -> list[OcrLine]:
-        scale = 1.0
-        if self.max_side and max(image.size) > self.max_side:
-            scale = self.max_side / max(image.size)
+        scale = shrink_scale(image.size, self.max_side, self.min_scale)
+        if scale < 1.0:
             image = image.resize(
                 (round(image.width * scale), round(image.height * scale)), Resampling.BILINEAR
             )
