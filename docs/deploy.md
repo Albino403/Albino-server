@@ -37,6 +37,7 @@ uv run python scripts/demo_check.py --url http://<노트북 IP>:8000   # 5. 앱 
 | `TRANSLATOR_PROVIDER` | `deepl` 또는 `openai` | 팀 결정 전이면 둘 중 키가 있는 쪽 (#3, #10) |
 | `DEEPL_API_KEY` / `OPENAI_API_KEY` | 담당자가 직접 입력 | **채팅·문서·커밋에 붙여 넣지 않는다** |
 | `OCR_ENGINE` | `paddleocr` | 기본값 그대로 |
+| `OCR_ENABLE_MKLDNN` | `false` | x86 CPU 에서 켜면 OCR 이 실패할 수 있다 ([docs/ocr-poc.md](ocr-poc.md#x86-cpu-와-onednn-71)) |
 | `STT_ENGINE` | `whisper` | 음성 자막을 안 쓰면 `mock` |
 
 나머지(제한 시간, 요청 제한 120회/분 등)는 기본값 그대로 둔다. `.env` 는 git 에 올라가지 않는다.

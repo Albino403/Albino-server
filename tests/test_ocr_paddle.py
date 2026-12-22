@@ -35,11 +35,12 @@ class FakePredictor:
         return [self.result]
 
 
-def make_engine(max_side, result=None):
+def make_engine(max_side, result=None, min_scale=0.0):
     import threading
 
     engine = object.__new__(PaddleOcrEngine)
     engine.max_side = max_side
+    engine.min_scale = min_scale
     engine._lock = threading.Lock()
     engine._ocr = FakePredictor(result)
     return engine

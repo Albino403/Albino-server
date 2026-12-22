@@ -79,11 +79,121 @@
 - 합성 이미지(깨끗한 배경·굵은 글꼴)라 실제 게임의 기울어진 간판은 더 어렵다 → #7 실제 스크린샷 측정 때 함께 본다.
 - 곡선으로 휜 글자(원형 로고 등)는 4점 상자로 표현할 수 없어 범위 밖이다.
 
+## x86 CPU 와 oneDNN (#71)
+
+측정일 2026-12-22 · Intel Core i9-9980HK(x86_64), Docker Desktop 안 Linux 컨테이너(python:3.11-slim) · paddleocr 3.8.0 / paddlepaddle 3.3.1
+
+- x86 CPU 에서는 PaddleOCR 이 oneDNN(MKLDNN) 가속을 쓰는데, 이 버전 조합에서는 첫 추론이 실패한다:
+  `NotImplementedError: (Unimplemented) ConvertPirAttribute2RuntimeAttribute not support [pir::ArrayAttribute<pir::DoubleAttribute>]`
+- Apple Silicon 은 oneDNN 을 쓰지 않아서 위 측정에서는 드러나지 않았다. **Windows 시연 노트북(x86)도 같은 경로**라 같은 오류가 날 수 있다.
+- `FLAGS_use_mkldnn=0` 환경 변수는 효과가 없고, `PaddleOCR(enable_mkldnn=False)` 로 고쳐진다.
+  → 설정 `OCR_ENABLE_MKLDNN`(기본 `false`) 추가.
+
+oneDNN 을 끈 x86 결과 (테스트 이미지 12장, 3회 중앙값):
+
+| 모델 | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | bbox IoU |
+| --- | --- | --- | --- | --- | --- | --- |
+| v6_small | full | 2170 | 2561 | 36/36 | 100.0 | 0.71 |
+| v6_small | half (640) | 1330 | 2090 | 35/36 | 99.9 | 0.69 |
+
+- 정확도는 Apple Silicon 과 같고, **속도는 약 2~4배 느리다** (640px 기준 1.33초, 목표 1초 초과).
+- 컨테이너(가상 머신) 안이라 실제 Windows 보다 느릴 수 있다. Windows 에서 `OCR_ENABLE_MKLDNN=true` 가 되는지,
+  꺼진 상태 속도가 얼마인지 #7 에서 확인한다. 1초를 넘으면 영역 캡처 → 모델 v6_tiny → GPU 순으로 줄인다.
+
+## 고해상도 캡처 (#65)
+
+측정일 2026-12-22 · Intel Core i9-9980HK, Docker 안 Linux 컨테이너, oneDNN 끔(#71) · PP-OCRv6_small · 3회 중앙값
+
+실제 앱은 1080p·1440p·4K 창을 보낼 수 있다. 큰 화면을 긴 변 640px 로 줄이면, 해상도에 비례해 커지는
+대화창·자막 글자는 괜찮지만 **크기가 고정된 작은 UI 글자(HUD, 메뉴, 14~20px)** 는 2~3px 이 되어 사라진다.
+`scripts/ocr_resolution_benchmark.py` 가 화면마다 대화창 2줄(1080p 기준 36~40px, 해상도 비례)과
+작은 글자 4줄(14·16·18·20px 고정)을 메모리에서 그려 비교한다.
+
+| 해상도 | OCR_MAX_SIDE | ms | 비례 글자 | 작은 글자 | 작은 글자 문자 정확도 % | 14px 글자의 축소 후 px |
+| --- | --- | --- | --- | --- | --- | --- |
+| 720p | 640 | 2550 | 1/2 | 4/4 | 100.0 | 7.0 |
+| 1080p | 640 | 2104 | 1/2 | 3/4 | 98.7 | 4.7 |
+| 1440p | 640 | 1333 | 1/2 | **0/4** | 13.9 | 3.5 |
+| 4K | 640 | 1111 | 2/2 | **0/4** | 0.0 | 2.3 |
+| 720p | 960 | 3722 | 2/2 | 4/4 | 100.0 | 10.5 |
+| 1080p | 960 | 2757 | 2/2 | 4/4 | 100.0 | 7.0 |
+| 1440p | 960 | 2658 | 2/2 | 4/4 | 100.0 | 5.2 |
+| 4K | 960 | 1540 | 2/2 | 0/4 | 0.0 | 3.5 |
+| 4K | 1280 | 3482 | 2/2 | 3/4 | 97.4 | 4.7 |
+| 1080p | 원본 | 5730 | 2/2 | 4/4 | 100.0 | 14.0 |
+| 4K | 원본 | 21683 | 2/2 | 4/4 | 100.0 | 14.0 |
+
+축소 하한 배율 `OCR_MIN_SCALE=0.375` (긴 변을 640 으로 줄이되 원본의 0.375 배보다 작게는 줄이지 않음):
+
+| 해상도 | 실제 긴 변 | ms | 비례 글자 | 작은 글자 | 작은 글자 문자 정확도 % | 14px 글자의 축소 후 px |
+| --- | --- | --- | --- | --- | --- | --- |
+| 720p | 640 | 2192 | 1/2 | 4/4 | 100.0 | 7.0 |
+| 1080p | 720 | 2439 | 2/2 | 4/4 | 100.0 | 5.3 |
+| 1440p | 960 | 2655 | 2/2 | 4/4 | 100.0 | 5.3 |
+| 4K | 1440 | 3881 | 2/2 | 4/4 | 100.0 | 5.3 |
+
+결론
+
+- 작은 글자는 **축소 후 약 5px 이상**이어야 읽힌다 (5.2px 4/4, 4.7px 3/4, 3.5px 이하 0/4).
+- 지금 기본값(640 고정)은 **1440p·4K 의 작은 UI 글자를 전혀 못 읽는다.** 720p 는 문제없다.
+- `OCR_MIN_SCALE=0.375` 면 모든 해상도에서 작은 글자 4/4. 대신 큰 화면은 덜 줄이므로 느려진다
+  (이 컨테이너에서 4K 1.1초 → 3.9초. Apple Silicon·oneDNN 사용 환경은 훨씬 빠르다).
+- 처리 시간은 컨테이너·oneDNN 꺼짐 기준이라 절대값보다 **배율 사이 비교**로 본다. 정확도는 환경과 상관없다.
+- **제안:** `OCR_MIN_SCALE=0.375` 를 기본으로. 다만 OCR 기본값은 결정 사항(#57)이라 팀 확인 후 바꾼다.
+  지금은 기본 0(끔)으로 두었다. 4K 가 너무 느리면 영역 캡처(CAP-04)로 보내는 화면을 줄이는 게 먼저다.
+- 합성 이미지라 실제 게임 UI(외곽선·반투명 배경)는 더 어려울 수 있다. 실제 캡처로 다시 확인한다 (#7).
+
+재현:
+
+```bash
+uv sync --group ocr
+uv run python scripts/ocr_resolution_benchmark.py                       # 해상도 x 640·960·1280·원본
+uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.375
+```
+
+## 실제 스크린샷 재측정 (#7)
+
+합성 이미지는 실제 화면보다 쉽다. 실제 게임·영상 스크린샷과 팀원 Windows PC 로 다시 잰다.
+이미지는 저작권 때문에 저장소에 올리지 않고 정답 라벨(`tests/images/real/labels.json`)만 커밋한다.
+모으는 법과 라벨 형식은 [`tests/images/real/README.md`](../tests/images/real/README.md).
+
+### 측정 절차 (팀원 PC 포함)
+
+1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
+2. 실행:
+   ```bash
+   uv sync --group ocr
+   uv run --group ocr python scripts/ocr_real_benchmark.py --dump > ocr-real-<이름>.txt
+   ```
+3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
+4. 서버 기본값은 `OCR_MAX_SIDE=640` (표의 half, #57). half 와 full 을 비교해 작은 글자를 놓치는지 본다.
+   half 도 **1초를 넘으면** 영역 캡처 (표의 region) → GPU 순으로 줄인다 (노션 0.3).
+5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
+
+### 결과
+
+<!-- TODO(#7): 측정 후 표를 채운다. scripts/ocr_real_benchmark.py 출력 그대로 붙이면 된다. -->
+
+| PC | 환경 (스크립트 첫 줄) | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mac (개발) | 측정 전 | half (기본값) | | | | | | |
+| Mac (개발) | 측정 전 | full | | | | | | |
+| Windows (팀원) | 측정 전 | half (기본값) | | | | | | |
+| Windows (팀원) | 측정 전 | full | | | | | | |
+
+오인식 사례:
+
+| 화면 종류 | 정답 | 인식 결과 | 신뢰도 | 원인 추정 |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+신뢰도 기준값: 측정 전 (현재 `OCR_MIN_CONFIDENCE=0.5`)
+
 ## 한계 / 다음 할 일
 
-- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷을 `tests/images/real/`에 모아 다시 측정해야 한다.
+- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷·Windows PC 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
 - Windows 팀원 PC(CPU 사양 다름)에서도 측정 필요. 1초를 넘으면 영역 캡처 → GPU 순으로 줄인다.
-- 1920×1080 실제 화면에서 `OCR_MAX_SIDE=640` 의 정확도를 확인하고, 떨어지면 960 등으로 조정한다 (#7).
+- 1440p·4K 에서 640 고정은 작은 글자를 놓친다 (위 "고해상도 캡처"). `OCR_MIN_SCALE` 기본값을 팀에서 정한다 (#65).
 - 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
 
 ## 재현
@@ -94,4 +204,5 @@ uv run python scripts/make_test_images.py          # 테스트 이미지 + 정�
 uv run --group ocr python scripts/ocr_benchmark.py # 전체 비교 (약 6분)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes full --verbose
 uv run --group ocr python scripts/ocr_rotation_benchmark.py  # 기울어진·뒤집힌 글자 (약 1분)
+uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
 ```

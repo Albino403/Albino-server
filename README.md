@@ -69,6 +69,7 @@ sequenceDiagram
 PP-OCRv6 small 모델로 화면을 긴 변 640px 로 줄여 인식합니다 (`OCR_MAX_SIDE=640`, 좌표는 원본 기준).
 1280×720 화면 한 장을 **CPU만으로 약 0.29초**에 처리하고, 게임 메뉴·간판·대화창·자막 테스트 이미지 12장의 문장 36개 중 35개를 정확히 인식했습니다 (Apple Silicon Mac).
 줄이지 않으면 0.64초, 36개 모두 인식합니다.
+1440p·4K 화면은 640px 로 줄이면 14~20px 작은 UI 글자를 놓쳐서, `OCR_MIN_SCALE=0.375` 로 덜 줄이는 옵션이 있습니다 (기본 꺼짐, [#65](https://github.com/Albino403/Albino-server/issues/65)).
 
 | 모델 | 처리 시간 | 정확도 |
 | --- | --- | --- |
@@ -210,7 +211,7 @@ app/
   api/pages.py, pages/  자막 화면 /overlay/{sessionId}, 낭독 페이지 /read/{token}
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 docs/            PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)
 tests/           테스트
 ```
