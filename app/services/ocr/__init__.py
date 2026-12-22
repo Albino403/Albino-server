@@ -23,5 +23,6 @@ def create_ocr_engine(settings: Settings) -> OcrEngine:
             rec_model=settings.ocr_rec_model,
             max_side=settings.ocr_max_side,
             textline_orientation=settings.ocr_textline_orientation,
+            enable_mkldnn=settings.ocr_enable_mkldnn,
         )
     return UnavailableOcrEngine(settings.ocr_engine)

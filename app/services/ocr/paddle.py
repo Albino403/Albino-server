@@ -26,10 +26,12 @@ class PaddleOcrEngine:
         rec_model: str = "PP-OCRv6_small_rec",
         max_side: int = 0,
         textline_orientation: bool = True,
+        enable_mkldnn: bool = False,
     ) -> None:
         """max_side > 0 이면 긴 변을 max_side 로 축소해서 인식한다 (좌표는 원본 기준).
 
         textline_orientation: 글자 줄마다 0/180도 방향을 판별해 뒤집힌 글자도 읽는다 (OCR-08).
+        enable_mkldnn: oneDNN CPU 가속. x86 CPU 에서 추론이 실패하는 문제가 있어 기본은 끈다 (#71).
         """
         from paddleocr import PaddleOCR  # 무거운 import 라 생성 시점에만
 
@@ -44,13 +46,15 @@ class PaddleOcrEngine:
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=textline_orientation,
+            enable_mkldnn=enable_mkldnn,
         )
         logger.info(
-            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s, orientation=%s)",
+            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s, orientation=%s, mkldnn=%s)",
             det_model,
             rec_model,
             max_side,
             textline_orientation,
+            enable_mkldnn,
         )
 
     @property
