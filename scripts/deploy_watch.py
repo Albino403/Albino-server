@@ -25,6 +25,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -272,10 +273,12 @@ def main(argv: list[str] | None = None) -> int:
 
     deployer = Deployer(git, server, sync, lambda sha: ci_state(fetch_check_runs(slug, sha)))
     log(f"{slug} main 감시 시작 (주기 {args.interval:.0f}초, 멈추려면 {PAUSE_FILE.name} 파일)")
-    server.start()
-    if not server.healthy():
-        log("⚠️ 서버가 아직 /health 에 응답하지 않는다. serve.py 출력을 확인하세요")
+    # 종료 신호로 끝나도 finally 에서 서버를 같이 끈다 (안 그러면 서버만 남아 포트를 잡는다)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
+        server.start()
+        if not server.healthy():
+            log("⚠️ 서버가 아직 /health 에 응답하지 않는다. serve.py 출력을 확인하세요")
         while True:
             time.sleep(args.interval)
             try:
