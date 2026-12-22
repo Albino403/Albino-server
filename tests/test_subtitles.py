@@ -1,10 +1,13 @@
 """자막 웹 주소 (#51): 자막 모음, SSE 이벤트, /overlay 페이지, 이 PC 제한, 발행."""
 
+import io
 import json
 import re
+import time
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.api.deps import is_local
 from app.core.config import Settings, get_settings
@@ -272,3 +275,71 @@ def test_speech_without_session_publishes_nothing(client):
         send_audio(ws, silence(200) + tone(1500) + silence(800))
         receive_until_final(ws)
     assert len(client.app.state.subtitle_hub) == 0
+
+
+# --- 번역 종료 시 자막 지우기 (#61) ---
+
+
+def test_clear_empties_recent_and_signals_listeners():
+    hub = SubtitleHub()
+    hub.publish("s", "screen", "a", "가")
+    with hub.listen("s") as queue:
+        hub.clear("s")
+        assert queue.get_nowait() is None  # 지우기 신호
+    assert hub.recent("s") == []
+
+
+def test_clear_unknown_session_does_nothing():
+    hub = SubtitleHub()
+    hub.clear("nobody")
+    assert len(hub) == 0  # 세션을 새로 만들지 않는다
+
+
+@pytest.mark.anyio
+async def test_subtitle_events_sends_clear():
+    hub = SubtitleHub()
+    events = subtitle_events(hub, "s")
+    await anext(events)  # : connected
+    hub.clear("s")
+    assert await anext(events) == "event: clear\ndata: {}\n\n"
+    await events.aclose()
+
+
+def start_stream(ws, session_id: str = "s1") -> None:
+    ws.send_json({"type": "start", "targetLanguage": "ko", "sessionId": session_id})
+    ws.send_json({"type": "frame", "frameId": "f1"})
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "white").save(buf, format="PNG")
+    ws.send_bytes(buf.getvalue())
+    ws.receive_json()
+
+
+@pytest.mark.parametrize("how", ["stop", "disconnect"])
+def test_stream_end_clears_subtitles(client, how):
+    hub: SubtitleHub = client.app.state.subtitle_hub
+    with client.websocket_connect("/api/v1/stream") as ws:
+        start_stream(ws)
+        assert len(hub.recent("s1")) == 1
+        if how == "stop":
+            ws.send_json({"type": "stop"})
+    # 연결이 끝난 뒤 서버 쪽 정리가 끝날 때까지 잠깐 기다린다
+    for _ in range(100):
+        if not hub.recent("s1"):
+            break
+        time.sleep(0.01)
+    assert hub.recent("s1") == []
+
+
+def test_delete_session_clears_subtitles(client, png_bytes):
+    hub: SubtitleHub = client.app.state.subtitle_hub
+    assert post_frame(client, png_bytes, "f1").status_code == 200
+    assert len(hub.recent("s1")) == 1
+    assert client.delete("/api/v1/sessions/s1").status_code == 204
+    assert hub.recent("s1") == []
+
+
+@pytest.mark.parametrize("path", ["/overlay/demo-1", f"/read/{'A' * 22}"])
+def test_pages_handle_clear_event(path):
+    with make_client() as c:
+        html = c.get(path).text
+    assert 'addEventListener("clear"' in html
