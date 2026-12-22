@@ -13,7 +13,6 @@
 import argparse
 import importlib.util
 import os
-import socket
 import sys
 from pathlib import Path
 
@@ -21,19 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.core.config import Settings  # noqa: E402
+from app.services.network import lan_ip  # noqa: E402
 
 OK, WARN, FAIL = "✅", "⚠️", "❌"
-
-
-def lan_ip() -> str | None:
-    """같은 네트워크의 다른 PC 가 접속할 이 PC 의 IP. UDP connect 는 패킷을 보내지 않는다."""
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))
-            ip = s.getsockname()[0]
-    except OSError:
-        return None
-    return None if ip.startswith("127.") else ip
 
 
 def installed(module: str) -> bool:
