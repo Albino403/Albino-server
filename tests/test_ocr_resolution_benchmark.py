@@ -60,3 +60,8 @@ def test_small_text_keeps_fixed_size_while_dialog_scales():
 )
 def test_shrunk_px(px, size, max_side, expected):
     assert bench.shrunk_px(px, *size, max_side) == pytest.approx(expected)
+
+
+def test_shrunk_px_with_min_scale():
+    """하한 0.375 면 4K 에서도 14px 글자가 약 5px 로 남는다."""
+    assert bench.shrunk_px(14, 3840, 2160, 640, 0.375) == pytest.approx(5.25)
