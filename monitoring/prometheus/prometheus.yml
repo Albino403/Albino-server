@@ -1,0 +1,11 @@
+# 알비노 서버 메트릭 수집 (#79)
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: albino
+    metrics_path: /metrics
+    static_configs:
+      # Docker 안에서 본 이 PC. 서버 포트를 바꿨으면 여기도 바꾼다
+      - targets: ["host.docker.internal:8000"]

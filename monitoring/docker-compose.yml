@@ -1,0 +1,46 @@
+# 모니터링 (#79): Prometheus + Grafana. 서버는 Docker 밖에서 그대로 실행한다.
+#   1) 서버: .env 에 ENABLE_METRICS=true → uv run python scripts/serve.py
+#   2) 모니터링: docker compose -f monitoring/docker-compose.yml up -d
+#   3) Grafana http://localhost:3000 → "알비노 서버" 대시보드
+# 포트는 이 PC(127.0.0.1)에만 연다. 자세한 내용은 docs/monitoring.md
+name: albino-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      # 측정 기록은 이틀만 둔다 (시연·측정용)
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      # Linux Docker 에서도 host.docker.internal 로 이 PC 의 서버에 닿게 한다
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      # 로그인 없이 대시보드를 본다 (127.0.0.1 에만 열려 있다). 편집은 admin / admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/albino.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
