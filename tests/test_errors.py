@@ -191,7 +191,7 @@ def test_translator_down_is_retried_then_503():
         client.app.state.translator = translator
         res = client.post(f"{API}/translations", json=translation_body())
         assert_error(res, 503, "PROVIDER_UNAVAILABLE")
-        assert translator.calls == 3  # 첫 호출 + 재시도 2회
+        assert translator.calls == 2  # 첫 호출 + 재시도 1회
 
 
 # --- 504 TIMEOUT ---
