@@ -25,8 +25,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ocr_benchmark import score  # noqa: E402 - scripts/ 의 같은 폴더
-
 RESOLUTIONS = {
     "720p": (1280, 720),
     "1080p": (1920, 1080),
@@ -115,6 +113,9 @@ def shrunk_px(px: int, width: int, height: int, max_side: int) -> float:
 
 
 def run(resolutions: list[str], max_sides: list[int], runs: int) -> list[dict]:
+    # PaddleOCR(--group ocr)가 필요한 것은 실행할 때만 가져온다 (화면 만들기는 테스트에서 쓴다)
+    from ocr_benchmark import score  # scripts/ 의 같은 폴더
+
     from app.services.ocr.paddle import PaddleOcrEngine
 
     rows = []
