@@ -64,9 +64,16 @@ def is_local(host: str | None) -> bool:
     return ip.is_loopback or (mapped is not None and mapped.is_loopback)
 
 
+PROXY_HEADERS = ("x-forwarded-for", "forwarded", "cf-connecting-ip", "x-real-ip")
+
+
 def require_overlay_access(request: Request, settings: SettingsDep) -> None:
     """자막 페이지·이벤트는 기본으로 이 PC 에서만 연다 (#51). OVERLAY_ALLOW_REMOTE=true 면 허용."""
-    if settings.overlay_allow_remote or is_local(client_key(request)):
+    if settings.overlay_allow_remote:
+        return
+    # 터널·프록시(cloudflared 등)를 거친 요청은 루프백에서 온 것처럼 보이므로 다른 PC 로 본다
+    proxied = any(h in request.headers for h in PROXY_HEADERS)
+    if not proxied and is_local(client_key(request)):
         return
     raise AppError(
         403,

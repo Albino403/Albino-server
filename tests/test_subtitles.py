@@ -162,6 +162,14 @@ def test_other_pc_is_forbidden_by_default(path):
     assert r.json()["error"]["code"] == "FORBIDDEN"
 
 
+@pytest.mark.parametrize("header", ["x-forwarded-for", "cf-connecting-ip", "forwarded"])
+def test_proxied_request_is_not_local(header):
+    # 터널(cloudflared)은 이 PC 에서 서버로 연결하므로, 프록시 헤더가 있으면 다른 PC 로 본다
+    with make_client() as c:
+        r = c.get("/overlay/demo-1", headers={header: "203.0.113.5"})
+    assert r.status_code == 403
+
+
 def test_other_pc_allowed_with_setting():
     with make_client(REMOTE, overlay_allow_remote=True) as c:
         assert c.get("/overlay/demo-1").status_code == 200
