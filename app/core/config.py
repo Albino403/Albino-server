@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     ocr_max_side: int = 640
     # 뒤집힌(180도)·세로 글자 방향 판별 (OCR-08). 속도 차이는 거의 없다 (docs/ocr-poc.md)
     ocr_textline_orientation: bool = True
+    # PaddleOCR 의 oneDNN(MKLDNN) CPU 가속. x86 CPU 에서 paddlepaddle 3.3.1 + PP-OCRv6 조합은
+    # 추론이 NotImplementedError(ConvertPirAttribute2RuntimeAttribute)로 실패해서 기본은 끈다 (#71)
+    ocr_enable_mkldnn: bool = False
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""
