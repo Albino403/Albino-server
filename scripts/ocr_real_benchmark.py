@@ -3,6 +3,7 @@
     uv run --group ocr python scripts/ocr_real_benchmark.py
     uv run --group ocr python scripts/ocr_real_benchmark.py --sizes full --dump
     uv run --group ocr python scripts/ocr_real_benchmark.py --dir <다른 폴더>
+    uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # oneDNN 끔·켬 (#71)
 
 정답은 <dir>/labels.json (형식은 tests/images/real/README.md). 결과 표는 docs/ocr-poc.md 에 붙인다.
 """
@@ -15,6 +16,7 @@ import platform
 import statistics
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 from PIL import Image
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import bench_onednn  # noqa: E402
 from ocr_eval import Prediction, score, sweep_thresholds  # noqa: E402
 
 from app.services.ocr.paddle import PaddleOcrEngine  # noqa: E402
@@ -79,20 +82,32 @@ def main() -> None:
     ap.add_argument("--sizes", default=",".join(SIZES))
     ap.add_argument("--runs", type=int, default=3, help="이미지마다 반복 횟수 (중앙값 사용)")
     ap.add_argument("--dump", action="store_true", help="이미지별 오인식·놓침·오검출 출력")
+    bench_onednn.add_argument(ap)
     args = ap.parse_args()
 
     print(f"환경: {environment()}")
-    print(f"모델: {args.model} · 폴더: {args.dir}\n")
+    print(f"모델: {args.model} · oneDNN: {args.mkldnn} · 폴더: {args.dir}\n")
 
     det, rec = MODELS[args.model]
     speed_rows, kind_rows = [], []
     sweep_cases: list[tuple[list[str], list[Prediction]]] = []
 
-    for size in args.sizes.split(","):
-        engine = PaddleOcrEngine(
-            det_model=det, rec_model=rec, max_side=640 if size == "half" else 0
+    modes = bench_onednn.modes(args.mkldnn)
+    for mkldnn, size in [(m, size) for m in modes for size in args.sizes.split(",")]:
+        on = bench_onednn.label(mkldnn)
+        engine, error = bench_onednn.start(
+            partial(
+                PaddleOcrEngine,
+                det_model=det,
+                rec_model=rec,
+                max_side=640 if size == "half" else 0,
+                enable_mkldnn=mkldnn,
+            )
         )
-        engine.recognize(Image.new("RGB", (640, 360), "white"))  # 워밍업
+        if engine is None:
+            print(f"[{size}, oneDNN {on}] 엔진 실패: {error}\n")
+            speed_rows.append(f"| {size} | {on} | 실패: {error} | - | - | - | - | - | - | - |")
+            continue
 
         times, resolutions, by_kind = [], set(), {}
         for name, kind, img, truth in load_cases(args.dir, size):
@@ -108,11 +123,14 @@ def main() -> None:
             preds = [Prediction(ln.text, ln.confidence) for ln in lines]
             s = score(truth, preds)
             by_kind.setdefault(kind, []).append(s)
-            if size == "full":
+            if size == "full" and mkldnn == modes[0]:  # 같은 화면이 두 번 들어가지 않게
                 sweep_cases.append((truth, preds))
 
             if args.dump:
-                print(f"[{size}] {name} ({kind}, {img.width}×{img.height}, {times[-1]:.0f}ms)")
+                print(
+                    f"[{size}, oneDNN {on}] {name} "
+                    f"({kind}, {img.width}×{img.height}, {times[-1]:.0f}ms)"
+                )
                 for m in s.matches:
                     if m.pred is None:
                         print(f"   놓침   {m.truth!r}")
@@ -125,11 +143,11 @@ def main() -> None:
                     print(f"   오검출 {p.text!r} (신뢰도 {p.confidence:.2f})")
 
         if not times:
-            print(f"[{size}] 측정할 이미지 없음\n")
+            print(f"[{size}, oneDNN {on}] 측정할 이미지 없음\n")
             continue
         scores = [s for ss in by_kind.values() for s in ss]
         speed_rows.append(
-            f"| {size} | {', '.join(sorted(resolutions))} | {len(times)} "
+            f"| {size} | {on} | {', '.join(sorted(resolutions))} | {len(times)} "
             f"| {statistics.median(times):.0f} | {max(times):.0f} "
             f"| {sum(s.exact for s in scores)}/{sum(s.lines for s in scores)} "
             f"| {pct([a for s in scores for a in s.char_acc])} "
@@ -137,7 +155,7 @@ def main() -> None:
         )
         for kind, ss in sorted(by_kind.items()):
             kind_rows.append(
-                f"| {size} | {kind} | {len(ss)} "
+                f"| {size} | {on} | {kind} | {len(ss)} "
                 f"| {sum(s.exact for s in ss)}/{sum(s.lines for s in ss)} "
                 f"| {pct([a for s in ss for a in s.char_acc])} "
                 f"| {sum(s.lines - s.found for s in ss)} | {sum(len(s.extras) for s in ss)} |"
@@ -145,15 +163,15 @@ def main() -> None:
 
     print("\n### 처리 시간·정확도\n")
     print(
-        "| 입력 | 해상도 | 장수 | 프레임당 ms (중앙값) | 최대 ms "
+        "| 입력 | oneDNN | 해상도 | 장수 | 프레임당 ms (중앙값) | 최대 ms "
         "| 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     print("\n".join(speed_rows))
 
     print("\n### 종류별\n")
-    print("| 입력 | 종류 | 장수 | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| 입력 | oneDNN | 종류 | 장수 | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     print("\n".join(kind_rows))
 
     if sweep_cases:

@@ -10,6 +10,7 @@
     uv run --group ocr python scripts/ocr_resolution_benchmark.py
     uv run --group ocr python scripts/ocr_resolution_benchmark.py \
         --resolutions 1080p,4k --max-sides 640,0
+    uv run --group ocr python scripts/ocr_resolution_benchmark.py --max-sides 640 --mkldnn both
 """
 
 import argparse
@@ -17,6 +18,7 @@ import statistics
 import sys
 import time
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -24,6 +26,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+
+import bench_onednn  # noqa: E402
 
 from app.services.ocr.scaling import shrink_scale  # noqa: E402
 
@@ -113,7 +117,11 @@ def shrunk_px(px: int, width: int, height: int, max_side: int, min_scale: float 
 
 
 def run(
-    resolutions: list[str], max_sides: list[int], runs: int, min_scale: float = 0.0
+    resolutions: list[str],
+    max_sides: list[int],
+    runs: int,
+    min_scale: float = 0.0,
+    mkldnn_modes: list[bool] | None = None,
 ) -> list[dict]:
     # PaddleOCR(--group ocr)가 필요한 것은 실행할 때만 가져온다 (화면 만들기는 테스트에서 쓴다)
     from ocr_benchmark import score  # scripts/ 의 같은 폴더
@@ -121,9 +129,14 @@ def run(
     from app.services.ocr.paddle import PaddleOcrEngine
 
     rows = []
-    for max_side in max_sides:
-        engine = PaddleOcrEngine(max_side=max_side, min_scale=min_scale)
-        engine.recognize(Image.new("RGB", (640, 360), "white"))  # 워밍업
+    for mkldnn, max_side in [(m, s) for m in mkldnn_modes or [False] for s in max_sides]:
+        engine, error = bench_onednn.start(
+            partial(PaddleOcrEngine, max_side=max_side, min_scale=min_scale, enable_mkldnn=mkldnn)
+        )
+        if engine is None:
+            rows.append({"max_side": max_side, "mkldnn": mkldnn, "error": error})
+            print(f"  {rows[-1]}", flush=True)
+            continue
         for res in resolutions:
             w, h = RESOLUTIONS[res]
             scene = make_scene(res, w, h)
@@ -139,6 +152,7 @@ def run(
                     "max_side": (max_side or "원본")
                     if not min_scale
                     else f"{max_side}, 하한 {min_scale}",
+                    "mkldnn": mkldnn,
                     "ms": round(statistics.median(times)),
                     "scaled": f"{big['exact']}/{big['lines']}",
                     "small": f"{small['exact']}/{small['lines']}",
@@ -158,22 +172,28 @@ def main() -> None:
     ap.add_argument("--max-sides", default=",".join(str(m) for m in MAX_SIDES))
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--min-scale", type=float, default=0.0, help="OCR_MIN_SCALE (0 = 끔)")
+    bench_onednn.add_argument(ap)
     args = ap.parse_args()
     rows = run(
         args.resolutions.split(","),
         [int(m) for m in args.max_sides.split(",")],
         args.runs,
         args.min_scale,
+        bench_onednn.modes(args.mkldnn),
     )
     print(
-        "\n| 해상도 | OCR_MAX_SIDE | ms (중앙값) | 비례 글자 일치 | 작은 글자 일치 "
+        "\n| 해상도 | OCR_MAX_SIDE | oneDNN | ms (중앙값) | 비례 글자 일치 | 작은 글자 일치 "
         "| 작은 글자 문자 정확도 % | 가장 작은 글자 축소 후 px |"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in rows:
+        on = bench_onednn.label(r["mkldnn"])
+        if "error" in r:
+            print(f"| - | {r['max_side']} | {on} | 실패: {r['error']} | - | - | - | - |")
+            continue
         print(
-            f"| {r['resolution']} | {r['max_side']} | {r['ms']} | {r['scaled']} | {r['small']} "
-            f"| {r['small_char']} | {r['min_px']} |"
+            f"| {r['resolution']} | {r['max_side']} | {on} | {r['ms']} | {r['scaled']} "
+            f"| {r['small']} | {r['small_char']} | {r['min_px']} |"
         )
 
 

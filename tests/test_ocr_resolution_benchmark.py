@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -65,3 +66,28 @@ def test_shrunk_px(px, size, max_side, expected):
 def test_shrunk_px_with_min_scale():
     """하한 0.375 면 4K 에서도 14px 글자가 약 5px 로 남는다."""
     assert bench.shrunk_px(14, 3840, 2160, 640, 0.375) == pytest.approx(5.25)
+
+
+class FakePaddle:
+    """oneDNN 을 켜면 첫 추론이 실패하는 x86 흉내 (#71)."""
+
+    def __init__(self, max_side=0, min_scale=0.0, enable_mkldnn=False):
+        self.enable_mkldnn = enable_mkldnn
+
+    def recognize(self, image):
+        if self.enable_mkldnn:
+            raise NotImplementedError("ConvertPirAttribute2RuntimeAttribute not support")
+        return []
+
+
+@needs_fonts
+def test_run_records_onednn_failure_and_keeps_measuring(monkeypatch):
+    """--mkldnn both 에서 켠 상태가 실패해도 끈 상태 결과는 남고, 실패는 행으로 기록된다."""
+    # CI 에는 numpy·PaddleOCR 가 없으므로 모듈째 가짜로 바꾼다
+    monkeypatch.setitem(
+        sys.modules, "app.services.ocr.paddle", types.SimpleNamespace(PaddleOcrEngine=FakePaddle)
+    )
+    rows = bench.run(["720p"], [640], runs=1, mkldnn_modes=[False, True])
+    assert [r["mkldnn"] for r in rows] == [False, True]
+    assert "error" not in rows[0] and rows[0]["resolution"].startswith("720p")
+    assert rows[1]["error"].startswith("NotImplementedError: ConvertPirAttribute")
