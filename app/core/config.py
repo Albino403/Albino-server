@@ -45,9 +45,12 @@ class Settings(BaseSettings):
     # OCR 한 프레임 제한 시간 (504 TIMEOUT)
     ocr_timeout_seconds: float = 5.0
     # 번역기 호출 1회 제한 시간. 일시 오류(503·504)는 base, base*2, ... 만큼 쉬고 재시도
-    translation_timeout_seconds: float = 2.0
-    translation_max_retries: int = 2
+    translation_timeout_seconds: float = 1.0
+    translation_max_retries: int = 1
     translation_retry_base_seconds: float = 0.2
+    # 요청 하나의 번역 전체 상한 (재시도·나눠 보내기·언어별 번역 포함, #64).
+    # 3초 목표(NFR-01) = 전송 + OCR + 번역 1.5초 + 오버레이. 넘으면 남은 문장은 번역하지 않는다
+    translation_deadline_seconds: float = 1.5
 
     # 범위 밖 선택 기능 (AGENTS.md "범위", #66). 기본은 꺼짐, 필요할 때만 켠다.
     # 음성 자막 WS /audio-stream (#15). false 면 음성 인식 엔진(Whisper)을 만들지 않는다

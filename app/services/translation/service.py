@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -44,21 +45,32 @@ def trim_context(context: list[str] | None) -> list[str]:
 
 # 잠깐 기다리면 나을 수 있는 오류만 재시도한다 (공급자 일시 장애, 시간 초과)
 RETRYABLE_STATUS = {503, 504}
+# 상한까지 이보다 적게 남았으면 부르지 않는다. 이 시간 안에 끝나는 번역 호출은 없고,
+# Windows 타이머(약 15ms 단위)가 조금 일찍 깨어나 남는 몇 ms 로 헛호출하지 않게 한다
+MIN_CALL_SECONDS = 0.05
 
 
 @dataclass(frozen=True)
 class RetryPolicy:
-    timeout_seconds: float = 2.0
-    max_retries: int = 2
+    timeout_seconds: float = 1.0
+    max_retries: int = 1
     base_delay_seconds: float = 0.2
+    # 요청 전체 번역 상한 시각 (time.monotonic 기준, #64). None 이면 상한 없음
+    deadline: float | None = None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "RetryPolicy":
+        """요청마다 새로 만든다. 상한은 만든 시점부터 translation_deadline_seconds 뒤."""
         return cls(
             timeout_seconds=settings.translation_timeout_seconds,
             max_retries=settings.translation_max_retries,
             base_delay_seconds=settings.translation_retry_base_seconds,
+            deadline=time.monotonic() + settings.translation_deadline_seconds,
         )
+
+    def remaining(self) -> float:
+        """상한까지 남은 초 (상한이 없으면 inf)."""
+        return math.inf if self.deadline is None else self.deadline - time.monotonic()
 
 
 async def _with_retry(
@@ -66,6 +78,8 @@ async def _with_retry(
 ) -> T:
     """제한 시간을 두고 call 을 부르고, 일시 오류면 base, base*2, ... 만큼 쉬고 재시도한다.
 
+    호출마다 제한 시간은 timeout_seconds 와 요청 전체 상한까지 남은 시간 중 짧은 쪽.
+    상한 안에 다시 시도할 시간이 없으면 재시도하지 않는다 (#64).
     끝까지 실패하면 마지막 오류(503 PROVIDER_UNAVAILABLE 또는 504 TIMEOUT)를 던진다.
     설정이 안 된 번역기(ready=False)는 재시도하지 않는다.
     """
@@ -73,21 +87,28 @@ async def _with_retry(
         return await call()
 
     for attempt in range(policy.max_retries + 1):
+        remaining = policy.remaining()
+        if remaining < MIN_CALL_SECONDS:
+            # 나눠 보내기·언어별 번역에서 앞 호출이 상한을 다 쓴 경우
+            raise AppError(504, "TIMEOUT", "translation deadline exceeded")
+        timeout = min(policy.timeout_seconds, remaining)
         try:
-            return await asyncio.wait_for(call(), policy.timeout_seconds)
+            return await asyncio.wait_for(call(), timeout)
         except TimeoutError:
-            error = AppError(
-                504, "TIMEOUT", f"translation took longer than {policy.timeout_seconds}s"
-            )
+            error = AppError(504, "TIMEOUT", f"translation took longer than {timeout:.2f}s")
         except AppError as exc:
             # 내용 오류는 같은 묶음을 다시 보내지 않고 나눠 보낸다 (_translate_splitting)
             if exc.status_code not in RETRYABLE_STATUS or isinstance(exc, TranslationContentError):
                 raise
             error = exc
-        # 키 오류처럼 번역기가 스스로 사용 불가로 바뀌었으면 더 기다리지 않는다
-        if attempt == policy.max_retries or not translator.ready:
-            raise error
         delay = policy.base_delay_seconds * 2**attempt
+        # 키 오류처럼 번역기가 스스로 사용 불가로 바뀌었거나, 쉬고 나면 상한이면 더 기다리지 않는다
+        if (
+            attempt == policy.max_retries
+            or not translator.ready
+            or policy.remaining() < delay + MIN_CALL_SECONDS
+        ):
+            raise error
         logger.warning(
             "translator %s failed (%s), retry %d/%d in %.1fs",
             translator.provider,
@@ -242,6 +263,7 @@ async def translate_with_cache(
     context: list[str] | None = None,
     memory: TermMemory | None = None,
     glossary: dict[str, str] | None = None,
+    keep_original_on_failure: bool = False,
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
 
@@ -253,7 +275,9 @@ async def translate_with_cache(
               용어집 내용별로 따로 캐시한다 (다른 용어집으로 번역한 결과를 재사용하지 않게).
 
     일부 문장만 실패하면(응답 내용 오류) 그 문장만 text None + error 로 돌려준다 (ERR-03).
-    공급자 장애면 AppError(503/504) 를 던진다.
+    공급자 장애·시간 초과면 AppError(503/504) 를 던진다.
+    keep_original_on_failure=True 면 던지지 않고 번역하지 못한 문장만 text None +
+    error(PROVIDER_UNAVAILABLE / TIMEOUT). 캐시에 있던 번역은 그대로 돌려준다 (화면 번역, #64).
 
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
@@ -284,7 +308,15 @@ async def translate_with_cache(
                 return await call_translator_learning(*args, *extra)
             return TranslationOutput(await call_translator(*args, *extra))
 
-        batch = await _translate_splitting(run, unique)
+        try:
+            batch = await _translate_splitting(run, unique)
+        except AppError as exc:
+            if not keep_original_on_failure or exc.status_code not in RETRYABLE_STATUS:
+                raise
+            logger.warning(
+                "translation failed (%s), keeping %d texts original", exc.code, len(unique)
+            )
+            batch = _Batch([None] * len(unique), [exc.code] * len(unique), {})
         if memory is not None:
             memory.add(batch.new_terms)
         for text, out, error in zip(unique, batch.texts, batch.errors, strict=True):
@@ -320,6 +352,7 @@ async def translate_auto(
     context: list[str] | None = None,
     memory: TermMemory | None = None,
     glossary: dict[str, str] | None = None,
+    keep_original_on_failure: bool = False,
 ) -> tuple[list[TranslatedText], int]:
     """sourceLanguage=auto: 판별한 언어별로 묶어 번역한다 (OCR-06).
 
@@ -349,6 +382,7 @@ async def translate_auto(
             context,
             memory,
             glossary,
+            keep_original_on_failure,
         )
         total_ms += ms
         for i, r in zip(idxs, out, strict=True):
