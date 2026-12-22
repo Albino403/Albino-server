@@ -79,6 +79,27 @@
 - 합성 이미지(깨끗한 배경·굵은 글꼴)라 실제 게임의 기울어진 간판은 더 어렵다 → #7 실제 스크린샷 측정 때 함께 본다.
 - 곡선으로 휜 글자(원형 로고 등)는 4점 상자로 표현할 수 없어 범위 밖이다.
 
+## x86 CPU 와 oneDNN (#71)
+
+측정일 2026-12-22 · Intel Core i9-9980HK(x86_64), Docker Desktop 안 Linux 컨테이너(python:3.11-slim) · paddleocr 3.8.0 / paddlepaddle 3.3.1
+
+- x86 CPU 에서는 PaddleOCR 이 oneDNN(MKLDNN) 가속을 쓰는데, 이 버전 조합에서는 첫 추론이 실패한다:
+  `NotImplementedError: (Unimplemented) ConvertPirAttribute2RuntimeAttribute not support [pir::ArrayAttribute<pir::DoubleAttribute>]`
+- Apple Silicon 은 oneDNN 을 쓰지 않아서 위 측정에서는 드러나지 않았다. **Windows 시연 노트북(x86)도 같은 경로**라 같은 오류가 날 수 있다.
+- `FLAGS_use_mkldnn=0` 환경 변수는 효과가 없고, `PaddleOCR(enable_mkldnn=False)` 로 고쳐진다.
+  → 설정 `OCR_ENABLE_MKLDNN`(기본 `false`) 추가.
+
+oneDNN 을 끈 x86 결과 (테스트 이미지 12장, 3회 중앙값):
+
+| 모델 | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | bbox IoU |
+| --- | --- | --- | --- | --- | --- | --- |
+| v6_small | full | 2170 | 2561 | 36/36 | 100.0 | 0.71 |
+| v6_small | half (640) | 1330 | 2090 | 35/36 | 99.9 | 0.69 |
+
+- 정확도는 Apple Silicon 과 같고, **속도는 약 2~4배 느리다** (640px 기준 1.33초, 목표 1초 초과).
+- 컨테이너(가상 머신) 안이라 실제 Windows 보다 느릴 수 있다. Windows 에서 `OCR_ENABLE_MKLDNN=true` 가 되는지,
+  꺼진 상태 속도가 얼마인지 #7 에서 확인한다. 1초를 넘으면 영역 캡처 → 모델 v6_tiny → GPU 순으로 줄인다.
+
 ## 한계 / 다음 할 일
 
 - 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷을 `tests/images/real/`에 모아 다시 측정해야 한다.
