@@ -13,6 +13,7 @@ uv sync --group ocr --group stt              # 1. 설치 (처음 한 번)
 cp .env.example .env                         # 2. 설정 (처음 한 번, 아래 표대로 수정)
 uv run python scripts/prefetch_models.py     # 3. 모델 미리 받기 (인터넷 있을 때 한 번)
 uv run python scripts/serve.py               # 4. 실행 → 출력된 "앱 PC" 주소를 앱에 입력
+                                             #    (main 머지 시 자동 갱신: scripts/deploy_watch.py, 아래 "자동 배포")
 uv run python scripts/demo_check.py --url http://<노트북 IP>:8000   # 5. 앱 PC 에서 점검
 ```
 
@@ -79,6 +80,31 @@ uv run python scripts/serve.py --check      # 띄우지 않고 점검만
 - 워커는 항상 1개다. 세션·번역 캐시·요청 제한이 프로세스 메모리에 있어서 여러 개면 서로 다른 값을 본다.
 - 종료는 `Ctrl+C`. 종료하면 세션·캐시는 모두 사라진다 (이미지·오디오는 원래 저장하지 않는다).
 
+### 자동 배포: main 에 머지되면 서버 갱신 (#76)
+
+`serve.py` 대신 아래를 켜 두면, PR 이 main 에 머지되고 CI 가 통과한 뒤 약 1분 안에 서버가 새 코드로 다시 뜬다.
+
+```bash
+uv run python scripts/deploy_watch.py                 # 서버 실행 + 1분마다 main 확인
+uv run python scripts/deploy_watch.py --offline       # serve.py --offline 으로
+uv run python scripts/deploy_watch.py --groups ocr,stt  # 음성 자막도 쓰면 (uv sync 그룹)
+```
+
+| 단계 | 내용 |
+| --- | --- |
+| 확인 | `--interval`(기본 60초)마다 `git fetch origin main`. 새 커밋이면 GitHub 의 CI(`check (ubuntu-latest)`, `check (windows-latest)`)를 확인. 진행 중이면 다음에 다시, 실패면 배포 안 함 |
+| 배포 | 서버 중지 → `git merge --ff-only` → `uv sync --locked --group ocr` → 서버 시작 → `/health` 응답 확인 |
+| 실패 | 이전 커밋으로 되돌리고(`git reset --hard <이전>`) 이전 서버를 다시 띄운다. 그 커밋은 다시 시도하지 않는다 |
+
+- **시연 중에는 배포를 멈춘다:** 저장소 폴더에 빈 파일 `.deploy-pause` 를 만들면 배포하지 않는다 (지우면 다시).
+  배포하면 서버가 다시 시작되면서 세션·캐시가 사라지고 모델을 다시 읽는다 (수십 초).
+  - macOS: `touch .deploy-pause` · Windows PowerShell: `New-Item .deploy-pause`
+- 노트북 저장소는 **main 브랜치, 커밋 안 된 변경 없음** 상태로 둔다. 추적 중인 파일을 고쳐 두었거나 다른 브랜치면 배포하지 않는다 (`.env` 는 상관없다).
+- 서버를 중지한 뒤 `uv sync` 를 한다. Windows 는 실행 중인 서버가 패키지 파일을 잡고 있기 때문이다.
+- 저장소가 공개라 노트북에 GitHub Actions 러너(self-hosted)를 두지 않았다. 러너를 두면 외부 PR 이 노트북에서 코드를 실행할 수 있다.
+- GitHub API 는 토큰 없이 시간당 60회까지라 새 커밋이 있을 때만 부른다. 부족하면 환경 변수 `GITHUB_TOKEN`.
+- 종료는 `Ctrl+C`. 서버도 함께 꺼진다.
+
 ## 5. 앱 PC 에서 연결
 
 **앱을 같은 노트북에서 실행하면** 앱 서버 주소에 `http://localhost:8000` 을 넣으면 끝이다 (네트워크·방화벽 신경 쓸 필요 없음).
@@ -134,5 +160,5 @@ uv run python scripts/demo_check.py --url http://<노트북 IP>:8000
 ## 범위 밖 (결정에 따라 하지 않은 것)
 
 - HTTPS: 같은 네트워크 안에서 앱과 서버가 직접 통신하므로 쓰지 않는다. 클라우드로 옮기면 리버스 프록시(Caddy 등)로 붙인다.
-- 클라우드 배포·Docker, 프록시 뒤 실제 IP(`X-Forwarded-For`) 처리, 접근 제한.
+- 클라우드 배포·Docker, 프록시 뒤 실제 IP(`X-Forwarded-For`) 처리, 접근 제한. 자동 배포(CD)는 노트북이 main 을 감시하는 방식으로 대신한다 (위 "자동 배포").
   클라우드로 옮기기로 하면 별도 이슈로 진행한다. 요청 제한이 클라이언트 IP 기준이라 프록시 뒤에서는 IP 처리가 꼭 필요하다.
