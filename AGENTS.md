@@ -27,7 +27,8 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 
 - 제품 방향: Flutter 앱 + FastAPI 서버 (노션 `알비노`, 2026-12-22)
 - 시연 서버: 발표용 노트북에서 로컬 실행 (#36, `docs/deploy.md`)
-- DB·Docker 를 쓰지 않는다. 서버 상태는 모두 메모리, 재시작하면 사라져도 된다 (#10 댓글, 2026-12-22)
+- DB 를 쓰지 않는다. 서버 상태는 모두 메모리, 재시작하면 사라져도 된다 (#10 댓글, 2026-12-22)
+- Docker 는 모니터링(Prometheus·Grafana, `monitoring/`)에만 쓴다. 서버는 Docker 없이 직접 실행 (#79, 2026-12-23)
 - 이미지·오디오는 저장하지 않는다 (NFR-06)
 - OCR: PaddleOCR PP-OCRv6_small, 긴 변 640px 로 축소해서 인식 (`OCR_MAX_SIDE=640`, #57)
 
@@ -49,6 +50,7 @@ uv run pytest tests/test_api.py -q        # 일부 테스트만
 uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
 uv run python scripts/serve.py            # 시연 서버 (점검 + 앱 PC 주소, docs/deploy.md)
 uv run python scripts/deploy_watch.py     # 시연 노트북 자동 배포: main 머지 + CI 통과 시 서버 갱신 (#76)
+docker compose -f monitoring/docker-compose.yml up -d  # 모니터링 (ENABLE_METRICS=true 필요, docs/monitoring.md)
 ```
 
 ## 구조
@@ -75,10 +77,12 @@ app/
   services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
   services/stt/         SpeechRecognizer 인터페이스 + 구현 (mock, whisper) + segmenter.py (말·무음 구간)
   services/audio_stream.py WS /audio-stream 처리 (partial 은 최신만, final 은 순서대로 번역)
+  services/metrics.py   Prometheus 메트릭 (앱마다 레지스트리, 숫자만). api/metrics.py 가 /metrics 로 내보냄 (#79)
   services/subtitles.py SubtitleHub (세션별 새 자막 → 자막·낭독 페이지, 읽기 토큰, 메모리) + SSE 본문
   api/pages.py          /overlay/{sessionId} 자막 화면, /read/{token} 낭독 페이지 (/api/v1 밖, HTML 은 app/pages/)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처, 오디오 도우미 tests/audio.py)
+monitoring/             Prometheus·Grafana Docker Compose + 대시보드 JSON (#79)
 docs/                   제품 소개, PoC 결과 등 측정 기록
 .claude/                Claude Code 하네스 (hooks, skills, 팀 공용 settings.json)
 ```
