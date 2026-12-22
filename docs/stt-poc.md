@@ -45,6 +45,12 @@ partial 은 말하는 동안 약 1초마다 왔다 ("Quest complete." → "… r
 말 바로 앞에 여백이 없으면 Whisper 가 첫 단어를 빠뜨렸다. 인식기에 앞 150ms(모자라면 무음으로 채움)와
 뒤 300ms 를 붙여 넘기도록 고친 뒤 두 문장 모두 정확히 나왔다.
 
+## 켜기 (기본 꺼짐)
+
+음성 자막은 이번 범위 밖 선택 기능이라 기본으로 꺼져 있다 (#66). 꺼져 있으면 서버가 Whisper 를 읽지 않고,
+`/audio-stream` 은 `NOT_FOUND` 오류를 보내고 1008 로 닫으며, `/health` 의 `stt.engine` 은 `disabled` 다.
+쓰려면 `uv sync --group stt` 후 `.env` 에 `ENABLE_AUDIO_STREAM=true`.
+
 ## 측정 방법
 
 ```bash

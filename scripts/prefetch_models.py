@@ -51,6 +51,9 @@ def prefetch_ocr(settings: Settings) -> bool:
 
 
 def prefetch_stt(settings: Settings) -> bool:
+    if not settings.enable_audio_stream:
+        print("  - 음성 인식: ENABLE_AUDIO_STREAM=false 라서 건너뜀")
+        return True
     if settings.stt_engine != "whisper":
         print(f"  - 음성 인식: STT_ENGINE={settings.stt_engine} 라서 건너뜀")
         return True

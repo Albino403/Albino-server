@@ -67,7 +67,9 @@ def preflight(settings: Settings, env_exists: bool) -> list[tuple[str, str, str]
         add((FAIL, "번역", f"알 수 없는 TRANSLATOR_PROVIDER: {provider}"))
 
     # 음성 자막은 선택 기능이라 없어도 실패로 보지 않는다
-    if settings.stt_engine == "whisper":
+    if not settings.enable_audio_stream:
+        add((OK, "음성 자막", "꺼짐 (ENABLE_AUDIO_STREAM=false, 범위 밖 선택 기능)"))
+    elif settings.stt_engine == "whisper":
         if installed("faster_whisper"):
             add((OK, "음성 인식", f"Whisper {settings.stt_model}"))
         else:

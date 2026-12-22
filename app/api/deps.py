@@ -82,6 +82,12 @@ def require_overlay_access(request: Request, settings: SettingsDep) -> None:
     )
 
 
+def require_read_page(settings: SettingsDep) -> None:
+    """낭독 페이지(#52)는 범위 밖 선택 기능이라 ENABLE_READ_PAGE=true 일 때만 연다 (#66)."""
+    if not settings.enable_read_page:
+        raise AppError(404, "NOT_FOUND", "read page is disabled (set ENABLE_READ_PAGE=true)")
+
+
 SessionDep = Annotated[SessionStore, Depends(get_session_store)]
 OcrDep = Annotated[OcrEngine, Depends(get_ocr_engine)]
 TranslatorDep = Annotated[Translator, Depends(get_translator)]

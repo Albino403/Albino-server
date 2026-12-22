@@ -525,6 +525,16 @@
               }
             }
           },
+          "404": {
+            "description": "NOT_FOUND (낭독 주소의 방송 세션이 없음: 아직 시작 전이거나 서버 재시작으로 주소가 바뀜)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
@@ -725,6 +735,16 @@
           },
           "400": {
             "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (낭독 주소의 방송 세션이 없음: 아직 시작 전이거나 서버 재시작으로 주소가 바뀜)",
             "content": {
               "text/html": {
                 "schema": {

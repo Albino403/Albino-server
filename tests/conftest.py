@@ -1,10 +1,16 @@
 import io
+import os
 
-import pytest
-from fastapi.testclient import TestClient
-from PIL import Image
+# 기존 테스트는 선택 기능(음성 자막·낭독 페이지, #66)이 켜진 상태를 검사한다.
+# 꺼진 상태(기본값)는 tests/test_optional_features.py 에서 따로 검사한다.
+os.environ.setdefault("ENABLE_AUDIO_STREAM", "true")
+os.environ.setdefault("ENABLE_READ_PAGE", "true")
 
-from app.main import create_app
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from app.main import create_app  # noqa: E402
 
 
 @pytest.fixture
