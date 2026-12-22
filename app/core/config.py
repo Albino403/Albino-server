@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     translation_max_retries: int = 2
     translation_retry_base_seconds: float = 0.2
 
+    # 범위 밖 선택 기능 (AGENTS.md "범위", #66). 기본은 꺼짐, 필요할 때만 켠다.
+    # 음성 자막 WS /audio-stream (#15). false 면 음성 인식 엔진(Whisper)을 만들지 않는다
+    enable_audio_stream: bool = False
+    # 시청자용 낭독 페이지 /read/{token} (#52). false 면 낭독 주소 발급·페이지·이벤트가 404
+    enable_read_page: bool = False
+
     # 음성 자막 (STT-02~04, P1). mock | whisper (faster-whisper, uv sync --group stt)
     stt_engine: str = "whisper"
     # Whisper 모델 크기: tiny | base | small | ... (영어 전용은 tiny.en, base.en)
