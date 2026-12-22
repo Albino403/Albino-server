@@ -99,6 +99,8 @@ oneDNN 을 끈 x86 결과 (테스트 이미지 12장, 3회 중앙값):
 - 정확도는 Apple Silicon 과 같고, **속도는 약 2~4배 느리다** (640px 기준 1.33초, 목표 1초 초과).
 - 컨테이너(가상 머신) 안이라 실제 Windows 보다 느릴 수 있다. Windows 에서 `OCR_ENABLE_MKLDNN=true` 가 되는지,
   꺼진 상태 속도가 얼마인지 #7 에서 확인한다. 1초를 넘으면 영역 캡처 → 모델 v6_tiny → GPU 순으로 줄인다.
+- OCR 벤치마크 스크립트는 모두 `--mkldnn off|on|both` 옵션이 있다 (기본 `off`, 서버 기본값과 같음).
+  `both` 면 끈 상태·켠 상태를 차례로 재고, 켠 상태가 실패하면 표에 "실패: <오류>" 로 적고 넘어간다.
 
 ## 고해상도 캡처 (#65)
 
@@ -160,12 +162,14 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 ### 측정 절차 (팀원 PC 포함)
 
 1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
-2. 실행:
+2. 실행 (Windows·Intel·AMD 같은 x86 PC 는 `--mkldnn both` 로 oneDNN 끔·켬을 함께 잰다, #71):
    ```bash
    uv sync --group ocr
-   uv run --group ocr python scripts/ocr_real_benchmark.py --dump > ocr-real-<이름>.txt
+   uv run --group ocr python scripts/ocr_real_benchmark.py --dump --mkldnn both > ocr-real-<이름>.txt
    ```
+   Apple Silicon 은 oneDNN 을 쓰지 않으므로 `--mkldnn` 없이 실행한다.
 3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
+   oneDNN 켬이 **실패하지 않고 더 빠르면** 그 PC 의 `.env` 에 `OCR_ENABLE_MKLDNN=true` 를 쓸 수 있다.
 4. 서버 기본값은 `OCR_MAX_SIDE=640` (표의 half, #57). half 와 full 을 비교해 작은 글자를 놓치는지 본다.
    half 도 **1초를 넘으면** 영역 캡처 (표의 region) → GPU 순으로 줄인다 (노션 0.3).
 5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
@@ -174,12 +178,14 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 <!-- TODO(#7): 측정 후 표를 채운다. scripts/ocr_real_benchmark.py 출력 그대로 붙이면 된다. -->
 
-| PC | 환경 (스크립트 첫 줄) | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mac (개발) | 측정 전 | half (기본값) | | | | | | |
-| Mac (개발) | 측정 전 | full | | | | | | |
-| Windows (팀원) | 측정 전 | half (기본값) | | | | | | |
-| Windows (팀원) | 측정 전 | full | | | | | | |
+| PC | 환경 (스크립트 첫 줄) | 입력 | oneDNN | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mac (개발) | 측정 전 | half (기본값) | 끔 (해당 없음) | | | | | | |
+| Mac (개발) | 측정 전 | full | 끔 (해당 없음) | | | | | | |
+| Windows (팀원) | 측정 전 | half (기본값) | 끔 | | | | | | |
+| Windows (팀원) | 측정 전 | half (기본값) | 켬 | | | | | | |
+| Windows (팀원) | 측정 전 | full | 끔 | | | | | | |
+| Windows (팀원) | 측정 전 | full | 켬 | | | | | | |
 
 오인식 사례:
 
@@ -205,4 +211,5 @@ uv run --group ocr python scripts/ocr_benchmark.py # 전체 비교 (약 6분)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes full --verbose
 uv run --group ocr python scripts/ocr_rotation_benchmark.py  # 기울어진·뒤집힌 글자 (약 1분)
 uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
+uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --mkldnn both  # oneDNN 끔·켬 (x86)
 ```

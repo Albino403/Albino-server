@@ -40,6 +40,7 @@
 uv sync --group ocr
 uv run --group ocr python scripts/ocr_real_benchmark.py          # 전체 화면 + 축소(640) + 영역
 uv run --group ocr python scripts/ocr_real_benchmark.py --dump   # 이미지별 오인식 사례 출력
+uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # x86(Windows) PC: oneDNN 끔·켬 비교 (#71)
 ```
 
 결과 표는 `docs/ocr-poc.md` 의 "실제 스크린샷" 절에 붙인다.
