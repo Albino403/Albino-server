@@ -58,8 +58,8 @@ sequenceDiagram
 | 사용자 용어집 | `/translations` 의 `glossary` 로 지정한 단어 번역을 우선 적용 (DeepL 은 용어집 기능, OpenAI 는 프롬프트) | ✅ [#16](https://github.com/Albino403/Albino-server/issues/16) |
 | 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
 | 기울어진·뒤집힌 글자 | 간판처럼 기운 글자, 세로·거꾸로 된 글자도 인식하고 기운 상자(`polygon`)와 각도(`angle`)를 반환 | ✅ [#17](https://github.com/Albino403/Albino-server/issues/17) |
-| 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지 | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
-| 시청자용 낭독 페이지 (선택 기능) | 이번 범위 밖(외부 공개는 추후 검토)이라 코드만 유지. 시각장애인 시청자가 `/read/<token>` 을 열면 번역문을 화면낭독기가 자동으로 읽고, 버튼으로 브라우저 TTS 도 (다른 기기에서 열림, 읽기 전용 토큰) | ✅ [#52](https://github.com/Albino403/Albino-server/issues/52) ([docs/read-page.md](docs/read-page.md)) |
+| 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지, 기본 꺼짐 (`ENABLE_AUDIO_STREAM=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)) | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
+| 시청자용 낭독 페이지 (선택 기능) | 이번 범위 밖(외부 공개는 추후 검토)이라 코드만 유지, 기본 꺼짐 (`ENABLE_READ_PAGE=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)). 시각장애인 시청자가 `/read/<token>` 을 열면 번역문을 화면낭독기가 자동으로 읽고, 버튼으로 브라우저 TTS 도 (다른 기기에서 열림, 읽기 전용 토큰) | ✅ [#52](https://github.com/Albino403/Albino-server/issues/52) ([docs/read-page.md](docs/read-page.md)) |
 | 방송 자막 주소 (확장) | `/overlay/<sessionId>` 를 OBS 브라우저 소스로 올리면 화면 새 문장·음성 자막 번역이 실시간으로 뜸 (기본은 이 PC 에서만) | ✅ [#51](https://github.com/Albino403/Albino-server/issues/51) ([docs/overlay.md](docs/overlay.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
@@ -142,7 +142,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
 | 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
 | 403 | `FORBIDDEN` | 다른 PC 에서 자막 주소 접근 (`OVERLAY_ALLOW_REMOTE=false`) |
-| 404 | `NOT_FOUND` | 낭독 주소의 세션이 없음 (방송 전, 서버 재시작으로 주소 바뀜) |
+| 404 | `NOT_FOUND` | 낭독 주소의 세션이 없음 (방송 전, 서버 재시작으로 주소 바뀜), 꺼진 선택 기능(낭독 페이지·음성 자막) 사용 |
 | 413 | `PAYLOAD_TOO_LARGE` | 이미지 5MB 초과, 번역 문장 50개 또는 1,000자 초과 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | PNG·JPEG 가 아님 |
 | 422 | `IMAGE_DECODE_FAILED` | 이미지를 읽을 수 없음 |
