@@ -4,13 +4,21 @@ from app.core.config import Settings
 from app.services.stt.base import SpeechRecognizer, UnavailableSpeechRecognizer
 from app.services.stt.mock import MockSpeechRecognizer
 
-__all__ = ["SpeechRecognizer", "create_speech_recognizer"]
+__all__ = ["DISABLED", "SpeechRecognizer", "create_speech_recognizer"]
+
+# 음성 자막이 꺼져 있을 때 /health 의 stt.engine 값
+DISABLED = "disabled"
 
 logger = logging.getLogger("albino.stt")
 
 
 def create_speech_recognizer(settings: Settings) -> SpeechRecognizer:
-    """STT_ENGINE 으로 고른다. 설치·로드에 실패해도 서버는 뜨고 ready=False (503)."""
+    """STT_ENGINE 으로 고른다. 설치·로드에 실패해도 서버는 뜨고 ready=False (503).
+
+    음성 자막이 꺼져 있으면(ENABLE_AUDIO_STREAM=false, 기본) 모델을 읽지 않는다 (#66).
+    """
+    if not settings.enable_audio_stream:
+        return UnavailableSpeechRecognizer(DISABLED)
     if settings.mock_mode or settings.stt_engine == "mock":
         return MockSpeechRecognizer()
     if settings.stt_engine == "whisper":
