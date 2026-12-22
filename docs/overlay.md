@@ -71,6 +71,9 @@ POST /screen-translations (sessionId) ─┘
   ```
   연결한 뒤에 나온 자막만 보낸다. 15초마다 `: ping` 주석 줄로 연결을 유지한다.
   끊기면 브라우저(EventSource)가 스스로 다시 연결한다.
+- **번역이 끝나면 자막을 지운다** (#61): 화면 스트림(`/stream`)이 `stop` 이나 연결 끊김으로 끝날 때,
+  `DELETE /api/v1/sessions/{sessionId}` 를 부를 때 `event: clear` 를 보내고 페이지는 자막을 바로 지운다.
+  REST(`/screen-translations`)만 쓰는 앱은 번역을 멈출 때 세션 삭제를 부른다.
 - 자막은 서버 메모리에만 있고(세션별 최근 20개), 보는 페이지가 없고 `SESSION_TTL_SECONDS` 동안
   쓰지 않은 세션은 지운다. 이미지·오디오는 자막 모음에 들어가지 않는다.
 - 페이지가 자막을 받지 못하고 50개 넘게 밀리면 오래된 것부터 버린다.
