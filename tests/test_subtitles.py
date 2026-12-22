@@ -1,6 +1,5 @@
 """자막 웹 주소 (#51): 자막 모음, SSE 이벤트, /overlay 페이지, 이 PC 제한, 발행."""
 
-import asyncio
 import json
 import re
 
@@ -13,6 +12,7 @@ from app.main import create_app
 from app.services.rate_limit import RateLimiter
 from app.services.subtitles import QUEUE_SIZE, SubtitleHub, sse_message, subtitle_events
 from tests.audio import START, receive_until_final, send_audio, silence, tone
+from tests.sse import read_sse
 
 LOCAL = ("127.0.0.1", 50000)
 REMOTE = ("192.168.0.20", 50000)
@@ -182,52 +182,17 @@ async def test_events_endpoint_streams_published_subtitle():
     hub = SubtitleHub()
     app.state.subtitle_hub = hub
     app.state.rate_limiter = RateLimiter(0)  # 제한 없음
-    disconnect = asyncio.Event()
-    sent: list[dict] = []
-    got_subtitle = asyncio.Event()
-
-    async def receive() -> dict:
-        if not sent:
-            return {"type": "http.request", "body": b"", "more_body": False}
-        await disconnect.wait()
-        return {"type": "http.disconnect"}
-
-    async def send(message: dict) -> None:
-        sent.append(message)
-        if b"event: subtitle" in message.get("body", b""):
-            got_subtitle.set()
-
-    scope = {
-        "type": "http",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "method": "GET",
-        "scheme": "http",
-        "path": "/api/v1/subtitles/demo-1/events",
-        "raw_path": b"/api/v1/subtitles/demo-1/events",
-        "query_string": b"",
-        "root_path": "",
-        "headers": [(b"host", b"localhost")],
-        "client": LOCAL,
-        "server": ("127.0.0.1", 8000),
-        "app": app,
-    }
-    task = asyncio.create_task(app(scope, receive, send))
-    for _ in range(100):
-        if hub.listeners("demo-1"):
-            break
-        await asyncio.sleep(0.01)
-    hub.publish("demo-1", "speech", "Run!", "뛰어!")
-    await asyncio.wait_for(got_subtitle.wait(), 2)
-    disconnect.set()
-    await asyncio.wait_for(task, 2)
-
-    start = sent[0]
-    assert start["status"] == 200
-    headers = dict(start["headers"])
+    status, headers, body = await read_sse(
+        app,
+        "/api/v1/subtitles/demo-1/events",
+        LOCAL,
+        ready=lambda: hub.listeners("demo-1") > 0,
+        action=lambda: hub.publish("demo-1", "speech", "Run!", "뛰어!"),
+        until=b"event: subtitle",
+    )
+    assert status == 200
     assert headers[b"content-type"].startswith(b"text/event-stream")
     assert headers[b"cache-control"] == b"no-cache"
-    body = b"".join(m.get("body", b"") for m in sent[1:]).decode()
     assert body.startswith(": connected\n\n")
     assert '"translated": "뛰어!"' in body
     assert hub.listeners("demo-1") == 0
