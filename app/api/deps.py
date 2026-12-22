@@ -40,10 +40,15 @@ def get_subtitle_hub(request: HTTPConnection) -> SubtitleHub:
     return request.app.state.subtitle_hub
 
 
+def client_key(conn: HTTPConnection) -> str:
+    """요청 제한·접근 검사에 쓰는 클라이언트 IP. 알 수 없으면 "unknown"."""
+    return conn.client.host if conn.client else "unknown"
+
+
 def enforce_rate_limit(request: Request) -> None:
     """라우터 dependencies 에 붙여 쓴다. 클라이언트 IP 기준으로 센다 (ERR-04)."""
     limiter: RateLimiter = request.app.state.rate_limiter
-    limiter.check(request.client.host if request.client else "unknown")
+    limiter.check(client_key(request))
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -61,7 +66,7 @@ def is_local(host: str | None) -> bool:
 
 def require_overlay_access(request: Request, settings: SettingsDep) -> None:
     """자막 페이지·이벤트는 기본으로 이 PC 에서만 연다 (#51). OVERLAY_ALLOW_REMOTE=true 면 허용."""
-    if settings.overlay_allow_remote or is_local(request.client.host if request.client else None):
+    if settings.overlay_allow_remote or is_local(client_key(request)):
         return
     raise AppError(
         403,

@@ -18,6 +18,7 @@ from app.services.translation.base import TranslationContentError, TranslationOu
 from app.services.translation.deepl_translator import DeepLTranslator
 from app.services.translation.openai_translator import OpenAITranslator
 from app.services.translation.service import RetryPolicy, translate_with_cache
+from tests.audio import silence, tone
 
 FAST = RetryPolicy(timeout_seconds=1, max_retries=2, base_delay_seconds=0)
 
@@ -231,12 +232,6 @@ def test_screen_translations_block_error():
 
 
 def test_audio_final_with_failed_translation_sends_error_and_original():
-    import math
-    import struct
-
-    tone = b"".join(
-        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 16000))) for i in range(8000)
-    )
     with TestClient(create_app()) as client:
         client.app.state.translator = PickyTranslator()
         client.app.state.speech_recognizer = SimpleNamespace(
@@ -244,8 +239,8 @@ def test_audio_final_with_failed_translation_sends_error_and_original():
         )
         with client.websocket_connect("/api/v1/audio-stream") as ws:
             ws.send_json({"type": "start", "targetLanguage": "ko"})
-            ws.send_bytes(tone)  # 0.5초 말
-            ws.send_bytes(b"\x00\x00" * 16000)  # 1초 무음
+            ws.send_bytes(tone(500))  # 0.5초 말
+            ws.send_bytes(silence(1000))  # 1초 무음
             error, final = ws.receive_json(), ws.receive_json()
     assert error["type"] == "error" and error["segmentId"] == 1
     assert error["error"]["code"] == "PROVIDER_UNAVAILABLE"

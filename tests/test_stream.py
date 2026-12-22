@@ -4,10 +4,8 @@ import io
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.main import create_app
 from app.services.image import check_image_bytes
 from app.services.ocr.base import OcrLine
 from app.services.rate_limit import RateLimiter
@@ -32,12 +30,6 @@ class SlowOcr:
         self.calls += 1
         time.sleep(0.3)
         return [OcrLine(text="Hello", confidence=0.9, bbox=(0, 0, 10, 10))]
-
-
-@pytest.fixture
-def client():
-    with TestClient(create_app()) as c:
-        yield c
 
 
 def send_frame(ws, frame_id: str, data: bytes) -> None:

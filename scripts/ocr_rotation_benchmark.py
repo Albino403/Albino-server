@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from ocr_benchmark import levenshtein  # noqa: E402 - scripts/ 의 같은 폴더
+
 from app.services.ocr.paddle import PaddleOcrEngine  # noqa: E402
 
 IMAGES = ROOT / "tests" / "images"
@@ -35,16 +37,6 @@ def font(size: int) -> ImageFont.FreeTypeFont:
         if Path(path).exists():
             return ImageFont.truetype(path, size)
     sys.exit("Arial Bold 글꼴이 필요하다")
-
-
-def levenshtein(a: str, b: str) -> int:
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        for j, cb in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
-        prev = cur
-    return prev[-1]
 
 
 def rotated_scene(text: str, angle: int) -> Image.Image:

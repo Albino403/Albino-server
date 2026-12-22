@@ -10,16 +10,12 @@ from fastapi.testclient import TestClient
 from app.api.deps import is_local
 from app.core.config import Settings, get_settings
 from app.main import create_app
+from app.services.rate_limit import RateLimiter
 from app.services.subtitles import QUEUE_SIZE, SubtitleHub, sse_message, subtitle_events
-from tests.test_audio_stream import START, receive_until_final, send_audio, silence, tone
+from tests.audio import START, receive_until_final, send_audio, silence, tone
 
 LOCAL = ("127.0.0.1", 50000)
 REMOTE = ("192.168.0.20", 50000)
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
 
 
 class Clock:
@@ -185,7 +181,7 @@ async def test_events_endpoint_streams_published_subtitle():
     app = create_app()
     hub = SubtitleHub()
     app.state.subtitle_hub = hub
-    app.state.rate_limiter = _NoLimit()
+    app.state.rate_limiter = RateLimiter(0)  # 제한 없음
     disconnect = asyncio.Event()
     sent: list[dict] = []
     got_subtitle = asyncio.Event()
@@ -235,11 +231,6 @@ async def test_events_endpoint_streams_published_subtitle():
     assert body.startswith(": connected\n\n")
     assert '"translated": "뛰어!"' in body
     assert hub.listeners("demo-1") == 0
-
-
-class _NoLimit:
-    def check(self, key: str) -> None:
-        return None
 
 
 # --- 발행: 화면 번역 ---

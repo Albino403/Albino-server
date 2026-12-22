@@ -1,53 +1,16 @@
 """WS /api/v1/audio-stream (#15, STT-02~04)."""
 
-import math
-import struct
 import threading
 
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.errors import AppError
-from app.main import create_app
 from app.services.audio_stream import MAX_CHUNK_BYTES
 from app.services.rate_limit import RateLimiter
+from tests.audio import START, receive_until_final, send_audio, silence, tone
 
 URL = "/api/v1/audio-stream"
-RATE = 16000
-START = {"type": "start", "targetLanguage": "ko", "sampleRate": RATE, "channels": 1}
-
-
-def silence(ms: int) -> bytes:
-    return b"\x00\x00" * (RATE * ms // 1000)
-
-
-def tone(ms: int) -> bytes:
-    n = RATE * ms // 1000
-    return b"".join(
-        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / RATE))) for i in range(n)
-    )
-
-
-def send_audio(ws, audio: bytes, chunk_ms: int = 200) -> None:
-    step = RATE * 2 * chunk_ms // 1000
-    for i in range(0, len(audio), step):
-        ws.send_bytes(audio[i : i + step])
-
-
-def receive_until_final(ws) -> tuple[list[dict], dict]:
-    others = []
-    while True:
-        msg = ws.receive_json()
-        if msg["type"] == "final":
-            return others, msg
-        others.append(msg)
-
-
-@pytest.fixture
-def client():
-    with TestClient(create_app()) as c:
-        yield c
 
 
 def test_partial_then_final_with_translation(client):

@@ -13,7 +13,6 @@
 
 import asyncio
 import contextlib
-import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ from app.core.errors import AppError, error_body
 from app.services.image import check_image_bytes
 from app.services.screen import ScreenServices, translate_screen
 from app.services.translation.service import validate_languages
+from app.services.ws_message import parse_message
 
 logger = logging.getLogger("albino.stream")
 
@@ -101,11 +101,7 @@ class StreamHandler:
                 logger.info("stream closed, dropped %d stale frames", self.dropped)
 
     async def _on_text(self, text: str) -> str | None:
-        try:
-            msg = json.loads(text)
-            kind = msg.get("type") if isinstance(msg, dict) else None
-        except json.JSONDecodeError:
-            kind = None
+        msg, kind = parse_message(text)
         if kind == "start":
             try:
                 self.config = parse_start(msg, self.svc)

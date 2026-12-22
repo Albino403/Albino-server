@@ -49,8 +49,3 @@ def decode_image(data: bytes) -> tuple[Image.Image, int]:
         raise AppError(422, "IMAGE_DECODE_FAILED", "could not decode image") from exc
     decode_ms = int((time.perf_counter() - start) * 1000)
     return image.convert("RGB"), decode_ms
-
-
-async def read_image(upload: UploadFile, max_bytes: int) -> tuple[Image.Image, int]:
-    """read_upload + decode_image. 반환: (RGB 이미지, 디코딩 시간 ms)"""
-    return decode_image(await read_upload(upload, max_bytes))
