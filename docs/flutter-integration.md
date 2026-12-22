@@ -14,6 +14,7 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 요청 짝 맞추기 | `frameId` (OCR·통합), `requestId` (번역) 를 그대로 돌려준다. 늦게 온 응답은 앱이 버린다 | ☐ |
 | 중복 화면 | `sessionId` 를 보내면 같은 이미지는 OCR 생략 (`skipped: true`). 바뀐 문장만 `changed: true` | ☐ |
 | 자막 웹 주소 | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`·`/audio-stream` 에 같은 값을 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)) | ☐ |
+| 낭독 주소 | 번역을 시작하면 `GET /api/v1/subtitles/{sessionId}/read-url` 의 `url` 을 스트리머에게 보여 주고 복사 버튼 제공 (서버 재시작 시 바뀜, [read-page.md](read-page.md)) | ☐ |
 | 오류 형식 | `{"error": {"code", "message"}}`. 코드 표는 [README](../README.md#오류) | ☐ |
 | 요청 제한 | IP 당 분당 120회, 넘으면 429 + `Retry-After`(초) | ☐ |
 | 디버그 시간 | 응답 `timings` (decodeMs, ocrMs, translateMs, totalMs) | ☐ |

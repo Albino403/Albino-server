@@ -56,7 +56,8 @@ POST /screen-translations (sessionId) ─┘
   자막에는 화면·대화 내용이 들어가므로, 같은 와이파이의 다른 사람이 세션 ID 만 알면 볼 수 있게 두지 않는다.
 - 다른 PC(예: 방송용 PC)에서 열어야 하면 `.env` 에 `OVERLAY_ALLOW_REMOTE=true`.
   이때는 세션 ID 를 추측하기 어려운 값(UUID)으로 쓴다.
-- 앞에 프록시(HTTPS 등)를 두면 서버에는 모든 요청이 프록시 주소로 보이므로, 프록시에서 접근을 막는다.
+- 터널·프록시(cloudflared 등)를 거친 요청은 프록시 헤더(`X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`,
+  `X-Real-IP`)가 붙어 있으면 다른 PC 요청으로 보고 막는다. 시청자에게는 이 주소 대신 낭독 페이지([read-page.md](read-page.md))를 알린다.
 
 ## 동작 방식
 
