@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
 
-from app.api.deps import SubtitleDep, require_overlay_access
+from app.api.deps import SubtitleDep, require_overlay_access, require_read_page
 from app.schemas.common import SESSION_ID_PATTERN, error_responses
 from app.schemas.subtitles import ReadUrlResponse
 from app.services.network import lan_ip
@@ -47,7 +47,8 @@ async def subtitle_stream(
 
 @router.get(
     "/subtitles/{session_id}/read-url",
-    responses=error_responses(400, 403, 429),
+    responses=error_responses(400, 403, 404, 429),
+    dependencies=[Depends(require_read_page)],
 )
 async def read_url(
     session_id: Annotated[str, Path(pattern=SESSION_ID_PATTERN)],

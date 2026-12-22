@@ -12,7 +12,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import HTMLResponse
 
-from app.api.deps import SettingsDep, enforce_rate_limit, require_overlay_access
+from app.api.deps import (
+    SettingsDep,
+    enforce_rate_limit,
+    require_overlay_access,
+    require_read_page,
+)
 from app.schemas.common import READ_TOKEN_PATTERN, SESSION_ID_PATTERN, error_responses
 
 PAGES = FilePath(__file__).resolve().parent.parent / "pages"
@@ -47,7 +52,12 @@ async def overlay_page(
     return _render("overlay.html", settings.api_prefix)
 
 
-@router.get("/read/{token}", response_class=HTMLResponse, responses=error_responses(400))
+@router.get(
+    "/read/{token}",
+    response_class=HTMLResponse,
+    responses=error_responses(400, 404),
+    dependencies=[Depends(require_read_page)],
+)
 async def read_page(
     token: Annotated[str, Path(pattern=READ_TOKEN_PATTERN)],
     settings: SettingsDep,

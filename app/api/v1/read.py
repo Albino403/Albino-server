@@ -7,15 +7,15 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 from fastapi.responses import StreamingResponse
 
-from app.api.deps import SettingsDep, SubtitleDep
+from app.api.deps import SettingsDep, SubtitleDep, require_read_page
 from app.core.errors import AppError
 from app.schemas.common import READ_TOKEN_PATTERN, error_responses
 from app.services.subtitles import subtitle_events
 
-router = APIRouter(tags=["subtitles"])
+router = APIRouter(tags=["subtitles"], dependencies=[Depends(require_read_page)])
 
 
 @router.get(
