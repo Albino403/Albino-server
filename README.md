@@ -149,14 +149,30 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | 429 | `RATE_LIMITED` | IP 당 분당 120회 초과 (`Retry-After` 헤더로 대기 초 안내, `/health` 제외) |
 | 429 | `TOO_MANY_VIEWERS` | 낭독 페이지 세션당 동시 접속 수(`READ_MAX_VIEWERS`, 기본 100) 초과 |
 | 500 | `INTERNAL_ERROR` | 서버 내부 오류 |
-| 503 | `OCR_UNAVAILABLE` / `PROVIDER_UNAVAILABLE` | OCR 엔진·번역기 사용 불가 (번역은 0.2s → 0.4s 로 2회 재시도 후) |
-| 504 | `TIMEOUT` | OCR 5초, 번역 호출 2초 초과 (번역은 재시도 후) |
+| 503 | `OCR_UNAVAILABLE` / `PROVIDER_UNAVAILABLE` | OCR 엔진·번역기 사용 불가 (번역은 0.2초 쉬고 1회 재시도 후). 화면 번역은 아래 참고 |
+| 504 | `TIMEOUT` | OCR 5초 초과, 번역 호출 1초 또는 요청 전체 번역 1.5초 초과. 화면 번역은 아래 참고 |
 
 제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 
 일부 문장만 번역에 실패하면(번역기 응답이 잘못됐거나 특정 문장을 거절) 요청은 **200** 으로 성공하고,
 실패한 문장만 `translatedText: null` + `error: "PROVIDER_UNAVAILABLE"` 이 됩니다 (`/translations` 의 item,
-`/screen-translations`·WS 의 block). 앱은 그 문장의 원문을 그대로 둡니다. 번역기 자체가 장애면 지금처럼 503/504 입니다.
+`/screen-translations`·WS 의 block). 앱은 그 문장의 원문을 그대로 둡니다.
+
+번역기 자체가 장애이거나 시간 안에 끝나지 않으면:
+
+- `/translations`: 503 `PROVIDER_UNAVAILABLE` / 504 `TIMEOUT`
+- `/screen-translations`, WS `/stream`: **200**. OCR 결과(문장·좌표)와 캐시에 있던 번역은 그대로 오고,
+  번역하지 못한 문장만 `translatedText: null` + `error: "TIMEOUT"` 또는 `"PROVIDER_UNAVAILABLE"` (#64)
+
+번역 시간은 3초 목표(NFR-01)에 맞춰 묶여 있습니다. 호출 1회 `TRANSLATION_TIMEOUT_SECONDS=1`, 재시도
+`TRANSLATION_MAX_RETRIES=1`, 요청 하나의 번역 전체(재시도·나눠 보내기 포함) `TRANSLATION_DEADLINE_SECONDS=1.5`.
+
+| 단계 | 몫 |
+| --- | --- |
+| 캡처·인코딩·전송 (앱 ↔ 서버) | 약 0.3~0.5초 |
+| OCR (긴 변 640px) | 약 0.3~0.8초 |
+| 번역 (최악) | 1.5초 |
+| 오버레이 그리기·여유 | 약 0.2~0.4초 |
 
 ## 빠른 시작
 
