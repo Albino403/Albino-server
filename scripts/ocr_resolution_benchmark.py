@@ -144,7 +144,7 @@ def run(
                     "small": f"{small['exact']}/{small['lines']}",
                     "small_char": round(statistics.mean(small["char_acc"]) * 100, 1),
                     "min_px": round(
-                        shrunk_px(min(s for _, s, _ in SMALL_LINES), w, h, max_side), 1
+                        shrunk_px(min(s for _, s, _ in SMALL_LINES), w, h, max_side, min_scale), 1
                     ),
                 }
             )
