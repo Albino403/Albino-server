@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # 자막 웹 주소(/overlay/{sessionId}): false 면 이 PC(localhost)에서만 열 수 있다 (#51).
     # 방송 프로그램이 다른 PC 에 있으면 true (같은 네트워크에서 주소를 알면 볼 수 있음)
     overlay_allow_remote: bool = False
+    # 시청자용 낭독 페이지(/read/{token}) 한 세션에 동시에 연결할 수 있는 최대 수 (#52).
+    # 넘으면 429 TOO_MANY_VIEWERS. 낭독 페이지는 토큰만 맞으면 다른 기기에서도 열린다
+    read_max_viewers: int = 100
 
     # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
     rate_limit_per_minute: int = 120

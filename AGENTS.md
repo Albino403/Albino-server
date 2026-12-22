@@ -57,8 +57,8 @@ app/
   services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
   services/stt/         SpeechRecognizer 인터페이스 + 구현 (mock, whisper) + segmenter.py (말·무음 구간)
   services/audio_stream.py WS /audio-stream 처리 (partial 은 최신만, final 은 순서대로 번역)
-  services/subtitles.py SubtitleHub (세션별 새 자막 → 자막 페이지, 메모리) + SSE 본문
-  api/overlay.py        자막 화면 /overlay/{sessionId} (/api/v1 밖, HTML 은 app/pages/overlay.html)
+  services/subtitles.py SubtitleHub (세션별 새 자막 → 자막·낭독 페이지, 읽기 토큰, 메모리) + SSE 본문
+  api/pages.py          /overlay/{sessionId} 자막 화면, /read/{token} 낭독 페이지 (/api/v1 밖, HTML 은 app/pages/)
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처, 오디오 도우미 tests/audio.py)
 docs/                   제품 소개, PoC 결과 등 측정 기록
