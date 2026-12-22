@@ -16,27 +16,50 @@ class Settings(BaseSettings):
     ocr_engine: str = "paddleocr"
     ocr_det_model: str = "PP-OCRv6_small_det"
     ocr_rec_model: str = "PP-OCRv6_small_rec"
-    # 0 이면 원본 크기로 인식, 그 외에는 긴 변을 이 값으로 축소해서 인식
-    ocr_max_side: int = 0
+    # 긴 변을 이 값(px)으로 축소해서 인식한다. 0 이면 원본 크기. 좌표는 항상 원본 기준으로 반환.
+    # 640: 1280×720 기준 0.64초 → 0.29초, 문장 36/36 → 35/36 (docs/ocr-poc.md, #57)
+    ocr_max_side: int = 640
+    # 뒤집힌(180도)·세로 글자 방향 판별 (OCR-08). 속도 차이는 거의 없다 (docs/ocr-poc.md)
+    ocr_textline_orientation: bool = True
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""
     openai_api_key: str = ""
+    # OpenAI 번역 모델 (지연·비용 때문에 경량 모델 권장)
+    openai_model: str = "gpt-5.4-mini"
 
     max_image_bytes: int = 5 * 1024 * 1024
     ocr_min_confidence: float = 0.5
     translation_cache_size: int = 5000
     # 마지막 요청 후 이 시간(초)이 지난 세션은 삭제 (NFR-07)
     session_ttl_seconds: int = 600
+    # 자막 웹 주소(/overlay/{sessionId}): false 면 이 PC(localhost)에서만 열 수 있다 (#51).
+    # 방송 프로그램이 다른 PC 에 있으면 true (같은 네트워크에서 주소를 알면 볼 수 있음)
+    overlay_allow_remote: bool = False
+    # 시청자용 낭독 페이지(/read/{token}) 한 세션에 동시에 연결할 수 있는 최대 수 (#52).
+    # 넘으면 429 TOO_MANY_VIEWERS. 낭독 페이지는 토큰만 맞으면 다른 기기에서도 열린다
+    read_max_viewers: int = 100
 
     # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
     rate_limit_per_minute: int = 120
     # OCR 한 프레임 제한 시간 (504 TIMEOUT)
     ocr_timeout_seconds: float = 5.0
     # 번역기 호출 1회 제한 시간. 일시 오류(503·504)는 base, base*2, ... 만큼 쉬고 재시도
-    translation_timeout_seconds: float = 2.0
-    translation_max_retries: int = 2
+    translation_timeout_seconds: float = 1.0
+    translation_max_retries: int = 1
     translation_retry_base_seconds: float = 0.2
+    # 요청 하나의 번역 전체 상한 (재시도·나눠 보내기·언어별 번역 포함, #64).
+    # 3초 목표(NFR-01) = 전송 + OCR + 번역 1.5초 + 오버레이. 넘으면 남은 문장은 번역하지 않는다
+    translation_deadline_seconds: float = 1.5
+
+    # 음성 자막 (STT-02~04, P1). mock | whisper (faster-whisper, uv sync --group stt)
+    stt_engine: str = "whisper"
+    # Whisper 모델 크기: tiny | base | small | ... (영어 전용은 tiny.en, base.en)
+    stt_model: str = "base.en"
+    # 말이 끝났다고 보는 무음 길이, 한 문장 최대 길이, 인식 중 결과(partial) 주기
+    stt_silence_ms: int = 600
+    stt_max_segment_ms: int = 10000
+    stt_partial_interval_ms: int = 1000
 
     supported_source_languages: tuple[str, ...] = ("en",)
     supported_target_languages: tuple[str, ...] = ("ko",)

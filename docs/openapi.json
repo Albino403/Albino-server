@@ -1,0 +1,1599 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Albino Server",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr": {
+      "post": {
+        "tags": [
+          "ocr"
+        ],
+        "summary": "Ocr",
+        "operationId": "ocr_api_v1_ocr_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ocr_api_v1_ocr_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE (PNG·JPEG 아님)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "IMAGE_DECODE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OCR_UNAVAILABLE · PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/translations": {
+      "post": {
+        "tags": [
+          "translations"
+        ],
+        "summary": "Translations",
+        "operationId": "translations_api_v1_translations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OCR_UNAVAILABLE · PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-translations": {
+      "post": {
+        "tags": [
+          "screen-translations"
+        ],
+        "summary": "Screen Translations",
+        "operationId": "screen_translations_api_v1_screen_translations_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_screen_translations_api_v1_screen_translations_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenTranslationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE (PNG·JPEG 아님)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "IMAGE_DECODE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OCR_UNAVAILABLE · PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Delete Session",
+        "operationId": "delete_session_api_v1_sessions__session_id__delete",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{session_id}/events": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Subtitle Stream",
+        "description": "세션의 새 자막(화면 번역의 새 문장, 음성 자막의 확정 문장)을 실시간으로 보낸다.",
+        "operationId": "subtitle_stream_api_v1_subtitles__session_id__events_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. `event: subtitle`, `data: {\"id\", \"kind\": \"screen\"|\"speech\", \"text\", \"translated\"}`. 연결한 뒤의 새 자막만 보낸다. 번역이 끝나면 `event: clear` (자막 지우기). 15초마다 `: ping` 주석 줄.",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{session_id}/read-url": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Url",
+        "description": "시청자용 낭독 페이지 주소 (#52). 스트리머 앱이 받아 방송 공지·채팅에 알린다.\n\n시청자에게 sessionId 를 주지 않도록 읽기 전용 토큰으로 된 주소를 돌려준다.",
+        "operationId": "read_url_api_v1_subtitles__session_id__read_url_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/read/{token}/events": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Events",
+        "description": "낭독 페이지가 받는 번역문. 지난 자막은 목록용, 새 자막은 자동 낭독용.",
+        "operationId": "read_events_api_v1_read__token__events_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. 처음에 `event: history` (최근 자막 배열) 한 번, 이후 새 자막마다 `event: subtitle`, 번역이 끝나면 `event: clear`. 형식은 /subtitles/{sessionId}/events 와 같다.",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (낭독 주소의 방송 세션이 없음: 아직 시작 전이거나 서버 재시작으로 주소가 바뀜)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overlay/{session_id}": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Overlay Page",
+        "description": "투명 배경 자막 페이지. 옵션은 쿼리로: size, color, pos, duration, lines, original, bg.\n\n세션 ID 는 페이지 스크립트가 주소에서 읽는다 (HTML 에 끼워 넣지 않는다).",
+        "operationId": "overlay_page_overlay__session_id__get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/read/{token}": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Page",
+        "description": "시청자용 낭독 페이지. 새 번역문을 화면낭독기가 읽고, 버튼으로 브라우저 TTS 를 켤 수 있다.\n\n방송 전·재시작 뒤처럼 세션이 없어도 페이지는 열리고, 페이지가 상태를 알려 주며 다시 연결한다.\n토큰은 페이지 스크립트가 주소에서 읽는다.",
+        "operationId": "read_page_read__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BBox": {
+        "properties": {
+          "x": {
+            "type": "integer",
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "title": "Y"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "BBox",
+        "description": "원본 프레임 기준 픽셀 좌표, 원점은 왼쪽 위."
+      },
+      "Body_ocr_api_v1_ocr_post": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "description": "PNG 또는 JPEG"
+          },
+          "frameId": {
+            "type": "string",
+            "title": "Frameid"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionid"
+          },
+          "sourceLanguage": {
+            "type": "string",
+            "title": "Sourcelanguage",
+            "default": "en"
+          },
+          "minConfidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minconfidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "frameId"
+        ],
+        "title": "Body_ocr_api_v1_ocr_post"
+      },
+      "Body_screen_translations_api_v1_screen_translations_post": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "description": "PNG 또는 JPEG"
+          },
+          "frameId": {
+            "type": "string",
+            "title": "Frameid"
+          },
+          "targetLanguage": {
+            "type": "string",
+            "title": "Targetlanguage"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionid"
+          },
+          "sourceLanguage": {
+            "type": "string",
+            "title": "Sourcelanguage",
+            "default": "en"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "general",
+              "game",
+              "education"
+            ],
+            "title": "Mode",
+            "default": "general"
+          },
+          "minConfidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minconfidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "frameId",
+          "targetLanguage"
+        ],
+        "title": "Body_screen_translations_api_v1_screen_translations_post"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "모든 오류 응답 형식: {\"error\": {\"code\", \"message\"}}"
+      },
+      "GlossaryEntry": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "GlossaryEntry",
+        "description": "사용자 용어집 항목 (TRN-08). 원문에 source 가 나오면 반드시 target 으로 번역한다."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "mockMode": {
+            "type": "boolean",
+            "title": "Mockmode"
+          },
+          "ocr": {
+            "$ref": "#/components/schemas/OcrStatus"
+          },
+          "translator": {
+            "$ref": "#/components/schemas/TranslatorStatus"
+          },
+          "stt": {
+            "$ref": "#/components/schemas/SttStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "mockMode",
+          "ocr",
+          "translator",
+          "stt"
+        ],
+        "title": "HealthResponse"
+      },
+      "OcrBlock": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "bbox": {
+            "$ref": "#/components/schemas/BBox"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "default": true
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "글자를 감싸는 기운 상자 네 점 [[x, y], ...], 읽는 방향 기준 왼쪽 위부터 시계 방향"
+          },
+          "angle": {
+            "type": "number",
+            "title": "Angle",
+            "description": "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "confidence",
+          "bbox"
+        ],
+        "title": "OcrBlock"
+      },
+      "OcrResponse": {
+        "properties": {
+          "frameId": {
+            "type": "string",
+            "title": "Frameid"
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "default": false
+          },
+          "imageWidth": {
+            "type": "integer",
+            "title": "Imagewidth"
+          },
+          "imageHeight": {
+            "type": "integer",
+            "title": "Imageheight"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/OcrBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/OcrTimings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frameId",
+          "imageWidth",
+          "imageHeight",
+          "blocks",
+          "timings"
+        ],
+        "title": "OcrResponse"
+      },
+      "OcrStatus": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "engine"
+        ],
+        "title": "OcrStatus"
+      },
+      "OcrTimings": {
+        "properties": {
+          "decodeMs": {
+            "type": "integer",
+            "title": "Decodems"
+          },
+          "ocrMs": {
+            "type": "integer",
+            "title": "Ocrms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decodeMs",
+          "ocrMs"
+        ],
+        "title": "OcrTimings"
+      },
+      "ReadUrlResponse": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "읽기 전용 토큰. 서버를 다시 시작하면 바뀐다"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "낭독 페이지 경로 /read/{token}"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "시청자에게 알릴 주소. 같은 네트워크에서 열 수 있게 이 PC 의 LAN IP 를 쓴다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "path",
+          "url"
+        ],
+        "title": "ReadUrlResponse"
+      },
+      "ScreenBlock": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "translatedText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translatedtext"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "bbox": {
+            "$ref": "#/components/schemas/BBox"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "default": true
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "글자를 감싸는 기운 상자 네 점 [[x, y], ...], 읽는 방향 기준 왼쪽 위부터 시계 방향"
+          },
+          "angle": {
+            "type": "number",
+            "title": "Angle",
+            "description": "읽는 방향 기울기(도). 0 = 똑바로, 시계 방향이 +, 범위 (-180, 180]",
+            "default": 0.0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "translatedText",
+          "confidence",
+          "bbox"
+        ],
+        "title": "ScreenBlock"
+      },
+      "ScreenTimings": {
+        "properties": {
+          "decodeMs": {
+            "type": "integer",
+            "title": "Decodems"
+          },
+          "ocrMs": {
+            "type": "integer",
+            "title": "Ocrms"
+          },
+          "translateMs": {
+            "type": "integer",
+            "title": "Translatems"
+          },
+          "totalMs": {
+            "type": "integer",
+            "title": "Totalms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decodeMs",
+          "ocrMs",
+          "translateMs",
+          "totalMs"
+        ],
+        "title": "ScreenTimings"
+      },
+      "ScreenTranslationResponse": {
+        "properties": {
+          "frameId": {
+            "type": "string",
+            "title": "Frameid"
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "default": false
+          },
+          "imageWidth": {
+            "type": "integer",
+            "title": "Imagewidth"
+          },
+          "imageHeight": {
+            "type": "integer",
+            "title": "Imageheight"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/ScreenTimings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frameId",
+          "imageWidth",
+          "imageHeight",
+          "blocks",
+          "timings"
+        ],
+        "title": "ScreenTranslationResponse"
+      },
+      "SttStatus": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "engine"
+        ],
+        "title": "SttStatus"
+      },
+      "TranslationItemIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "TranslationItemIn"
+      },
+      "TranslationItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "translatedText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translatedtext"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "translatedText"
+        ],
+        "title": "TranslationItemOut"
+      },
+      "TranslationRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionid"
+          },
+          "sourceLanguage": {
+            "type": "string",
+            "title": "Sourcelanguage"
+          },
+          "targetLanguage": {
+            "type": "string",
+            "title": "Targetlanguage"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "general",
+              "game",
+              "education"
+            ],
+            "title": "Mode",
+            "default": "general"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationItemIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "context": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Context"
+          },
+          "glossary": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryEntry"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Glossary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "sourceLanguage",
+          "targetLanguage",
+          "items"
+        ],
+        "title": "TranslationRequest"
+      },
+      "TranslationResponse": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/TranslationTimings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "provider",
+          "items",
+          "timings"
+        ],
+        "title": "TranslationResponse"
+      },
+      "TranslationTimings": {
+        "properties": {
+          "translateMs": {
+            "type": "integer",
+            "title": "Translatems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "translateMs"
+        ],
+        "title": "TranslationTimings"
+      },
+      "TranslatorStatus": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "provider"
+        ],
+        "title": "TranslatorStatus"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

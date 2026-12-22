@@ -1,11 +1,14 @@
 ---
 name: add-engine
-description: 교체 가능한 엔진(OCR - PaddleOCR·Windows OCR, 번역 - DeepL·OpenAI, 음성 인식 - Whisper, TTS)을 추가하거나 바꾼다. 실제 엔진·공급자를 연결하거나 PoC 할 때 사용.
+description: 교체 가능한 엔진(OCR - PaddleOCR·Windows OCR, 번역 - DeepL·OpenAI)을 추가하거나 바꾼다. 실제 엔진·공급자를 연결하거나 PoC 할 때 사용. 음성 인식(Whisper)·TTS 는 지금 범위 밖이라 사용자에게 먼저 묻는다.
 ---
 
 # 엔진 추가
 
 엔진은 `app/services/<종류>/` 아래에 같은 패턴으로 둔다. 이 패턴을 그대로 따른다.
+
+> 범위 (노션 `알비노`, 2026-12-22): 음성 인식·음성 번역·TTS 는 이번 범위 밖이다. `stt/` 는 선택 기능으로 코드만 유지한다.
+> 이 종류의 엔진을 추가·변경하는 일은 사용자가 요청했을 때만 한다.
 
 ## 기존 종류
 

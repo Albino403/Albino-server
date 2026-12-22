@@ -4,54 +4,80 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 
 ## 프로젝트
 
-Flutter 데스크톱 앱이 보낸 화면 캡처에서 **영어 문자와 좌표를 인식(OCR)**하고 **한국어로 번역**해,
-원본 프레임 기준 좌표와 함께 돌려주는 백엔드. 아이디어 페스티벌 출품작, 백엔드 2명.
+**알비노** — 게임·영상 속 외국어를 인식해 원래 위치에 한국어를 덮어씌우는 Flutter 데스크톱 앱의 백엔드.
+앱이 보낸 화면 캡처에서 **영어 문자와 좌표를 인식(OCR)**하고 **한국어로 번역**해, 원본 프레임 기준 좌표와 함께 돌려준다.
+백엔드 2명.
 
-- 기획·명세: 노션 `아이디어 페스티벌 / 백엔드`, `API 명세서` (기능 ID: OCR-xx, TRN-xx, ERR-xx, NFR-xx)
+- 기획·명세: 노션 `알비노` (제품 방향·범위의 기준), `알비노 / 백엔드`, `API 명세서`
+  (기능 ID: CAP-xx, OCR-xx, TRN-xx, OVL-xx, ERR-xx, NFR-xx). **기능 작업 전에 노션 `알비노` 페이지를 확인한다.**
+- 구성: Flutter 데스크톱 UI + Windows 네이티브 캡처·오버레이(C++) + 이 서버(Python/FastAPI)
 - 작업 단위: GitHub 이슈. 라벨 `P0`(MVP 필수) > `P1` > `P2`
 - 목표 지연: 캡처 → 번역 표시 3초 이내 (NFR-01), OCR 프레임당 1초 이하
-- 제품 소개(노션 정리본): [`docs/product-brief.md`](docs/product-brief.md). 기능 작업 전에 읽는다.
+
+## 범위 (노션 `알비노`, 2026-12-22)
+
+- **우선:** 개인 화면 번역. 실제 캡처 → OCR → 번역 → 오버레이 연동과 검증 (영어 → 한국어, 창 모드·테두리 없는 창)
+- **확장 제안:** OBS 방송 자막 — 로컬 자막 주소(`/overlay/{sessionId}`, #51). 번역이 끝나면 자막을 지운다
+- **이번 범위 밖:** 음성 인식·음성 번역·TTS·학습 모드, 외부 시청자용 웹페이지(별도 서버·접근 제어 필요, 추후 검토)
+  - 이미 만든 음성 자막(`/audio-stream`, #15)과 낭독 페이지(`/read/{token}`, #52)는 **선택 기능으로 코드만 유지**한다.
+    고치거나 늘리는 작업은 사용자가 요청할 때만 한다.
+- `docs/product-brief.md` 는 예전 방향(Windows 독립 앱 + Whisper + TTS)의 참고 자료다. 기준으로 쓰지 않는다.
+
+## 결정 사항 (바꾸려면 사용자에게 묻는다)
+
+- 제품 방향: Flutter 앱 + FastAPI 서버 (노션 `알비노`, 2026-12-22)
+- 시연 서버: 발표용 노트북에서 로컬 실행 (#36, `docs/deploy.md`)
+- DB·Docker 를 쓰지 않는다. 서버 상태는 모두 메모리, 재시작하면 사라져도 된다 (#10 댓글, 2026-12-22)
+- 이미지·오디오는 저장하지 않는다 (NFR-06)
+- OCR: PaddleOCR PP-OCRv6_small, 긴 변 640px 로 축소해서 인식 (`OCR_MAX_SIDE=640`, #57)
 
 ## 미정 사항 (혼자 결정하지 말 것)
 
 아래는 팀에서 정하지 않았다. 필요하면 사용자에게 묻고, 아니면 `TODO` 로 남기고 PR 에 적는다 (#10).
 
-- **제품 방향:** 제품 소개는 Windows 독립 앱 + Windows OCR + Whisper + 로컬 웹 서버(자막 URL·낭독 페이지),
-  노션 백엔드 페이지와 현재 코드는 Flutter 앱 + PaddleOCR + DeepL/OpenAI + HTTP API. 둘 다 후보다.
+- 번역 엔진과 비용 모델 (무료 / 구독 / 사용자 API 키), 최종 OCR 엔진 (PaddleOCR vs Windows 내장 OCR)
   → 엔진은 반드시 인터페이스 뒤에 두어 어느 쪽이든 붙일 수 있게 한다.
-- 번역 엔진과 비용 모델 (무료 / 구독 / 사용자 API 키), 로컬 vs 클라우드 모델, 최종 OCR 엔진
-- 앱 이름, 첫 지원 게임 목록
+- 첫 지원 게임 목록, 기본 처리 흐름 (통합 `/screen-translations` vs 분리 `/ocr` → `/translations`, #8)
 
 ## 명령어
 
 ```bash
-uv sync                                   # 의존성 (PaddleOCR 포함: uv sync --group ocr)
+uv sync                                   # 의존성 (PaddleOCR: --group ocr, Whisper: --group stt 선택 기능)
 uv run python scripts/check.py            # ★ 검증: format + lint + test. 끝내기 전에 반드시 통과
 uv run python scripts/check.py --fix      # 포맷·자동 수정 후 검증
 uv run pytest tests/test_api.py -q        # 일부 테스트만
 uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
+uv run python scripts/serve.py            # 시연 서버 (점검 + 앱 PC 주소, docs/deploy.md)
 ```
 
 ## 구조
 
 ```txt
 app/
-  main.py               앱 생성, lifespan 에서 OCR 엔진·번역기·캐시·세션 저장소를 app.state 에 생성
-  api/deps.py           의존성 주입 (SettingsDep, OcrDep, TranslatorDep, CacheDep, SessionDep)
+  main.py               앱 생성, lifespan 에서 OCR 엔진·음성 인식·번역기·캐시·세션 저장소·자막 모음을 app.state 에 생성
+  api/deps.py           의존성 주입 (SettingsDep, OcrDep, SttDep, TranslatorDep, CacheDep, SessionDep, SubtitleDep)
+  api/websocket.py      WS 라우트 공용 흐름 serve_websocket (accept → 연결 단위 요청 제한 → 처리 → 닫기)
   api/v1/*.py           엔드포인트 (prefix /api/v1)
   core/config.py        설정 (.env → Settings)
   core/errors.py        AppError + 공통 오류 응답
   schemas/              요청·응답 DTO
   services/ocr/         OcrEngine 인터페이스 + 구현 (mock, paddleocr)
-  services/translation/ Translator 인터페이스 + 구현 (mock, deepl/openai 예정)
+  services/translation/ Translator 인터페이스 + 구현 (mock, deepl_translator, openai_translator)
                         모든 번역은 service.py 의 translate_with_cache 를 거친다 (캐시·제한 시간·재시도)
   services/cache.py     번역 LRU 캐시
   services/frame.py     프레임 처리: 해시 비교로 OCR 생략, 직전 문장과 비교해 changed 계산
   services/session.py   세션 저장소 (sessionId → 직전 프레임 해시·문장, TTL 만료)
   services/image.py     업로드 검사·해시·디코딩 (이미지는 메모리에서만 다룬다)
   services/rate_limit.py 요청 제한 (/health 를 뺀 라우터에 dependencies 로 적용)
+  services/screen.py    화면 번역 translate_screen (REST /screen-translations, WS /stream 공용)
+  services/stream.py    WS /stream 메시지 처리 (start/frame/stop, 최신 프레임만 처리)
+  services/language.py  원본 언어 판별 detect_language (문자 체계 기반, OCR-06)
+  services/stt/         SpeechRecognizer 인터페이스 + 구현 (mock, whisper) + segmenter.py (말·무음 구간)
+  services/audio_stream.py WS /audio-stream 처리 (partial 은 최신만, final 은 순서대로 번역)
+  services/subtitles.py SubtitleHub (세션별 새 자막 → 자막·낭독 페이지, 읽기 토큰, 메모리) + SSE 본문
+  api/pages.py          /overlay/{sessionId} 자막 화면, /read/{token} 낭독 페이지 (/api/v1 밖, HTML 은 app/pages/)
 scripts/                검증(check.py), 측정 스크립트
-tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처)
+tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처, 오디오 도우미 tests/audio.py)
 docs/                   제품 소개, PoC 결과 등 측정 기록
 .claude/                Claude Code 하네스 (hooks, skills, 팀 공용 settings.json)
 ```
@@ -80,7 +106,7 @@ docs/                   제품 소개, PoC 결과 등 측정 기록
 ## 작업별 절차 (Claude Code 스킬)
 
 - 이슈 하나를 PR 까지: `/work-issue <번호>` (`.claude/skills/work-issue`)
-- 엔진 추가·교체 (OCR, 번역, 음성 인식, TTS): `.claude/skills/add-engine`
+- 엔진 추가·교체 (OCR, 번역. 음성 인식·TTS 는 범위 밖이라 먼저 묻는다): `.claude/skills/add-engine`
 - 엔드포인트 추가·응답 형식 변경: `.claude/skills/add-endpoint`
 
 다른 에이전트도 같은 절차를 따르려면 위 `SKILL.md` 파일을 읽으면 된다.

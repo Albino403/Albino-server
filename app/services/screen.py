@@ -1,0 +1,116 @@
+"""화면 번역 (OCR + 번역 한 번에). REST /screen-translations 와 WS /stream 이 같이 쓴다."""
+
+import time
+from dataclasses import dataclass
+
+from app.core.config import Settings
+from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTranslationResponse
+from app.services.cache import TranslationCache
+from app.services.frame import recognize_frame
+from app.services.language import UNKNOWN
+from app.services.ocr import OcrEngine
+from app.services.session import SessionStore, SessionTerms
+from app.services.subtitles import SubtitleHub
+from app.services.translation import Translator
+from app.services.translation.service import (
+    AUTO,
+    RetryPolicy,
+    translate_auto,
+    translate_with_cache,
+)
+
+
+@dataclass
+class ScreenServices:
+    settings: Settings
+    engine: OcrEngine
+    translator: Translator
+    cache: TranslationCache
+    sessions: SessionStore
+    subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
+
+
+async def translate_screen(
+    svc: ScreenServices,
+    data: bytes,
+    frame_id: str,
+    session_id: str | None,
+    source_language: str,
+    target_language: str,
+    mode: str,
+    min_confidence: float | None,
+) -> ScreenTranslationResponse:
+    """data 는 형식·크기 검사를 마친 이미지 바이트. 언어 검사도 호출하는 쪽에서 한다."""
+    start = time.perf_counter()
+    frame = await recognize_frame(
+        svc.settings, svc.engine, svc.sessions, data, session_id, min_confidence
+    )
+    # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
+    # 번역은 캐시에서 나오므로 외부 호출은 없다.
+    blocks = frame.blocks
+    texts = [b.text for b in blocks]
+    policy = RetryPolicy.from_settings(svc.settings)
+    # 번역이 시간 초과·장애여도 504/503 대신 OCR 결과와 캐시 번역은 돌려주고, 못 한 문장만
+    # translatedText null + error (#64). 앱은 그 문장의 원문을 유지한다.
+    # 세션이 있으면 고유명사 번역을 세션 안에서 일관되게 (TRN-07)
+    memory = SessionTerms(svc.sessions, session_id) if session_id else None
+    if source_language == AUTO:
+        results, translate_ms = await translate_auto(
+            svc.translator,
+            svc.cache,
+            texts,
+            [b.language or UNKNOWN for b in blocks],
+            svc.settings.supported_source_languages,
+            target_language,
+            mode,
+            policy,
+            frame.previous_texts,
+            memory,
+            keep_original_on_failure=True,
+        )
+    else:
+        results, translate_ms = await translate_with_cache(
+            svc.translator,
+            svc.cache,
+            texts,
+            source_language,
+            target_language,
+            mode,
+            policy,
+            frame.previous_texts,
+            memory,
+            keep_original_on_failure=True,
+        )
+    if session_id and svc.subtitles is not None:
+        # 새로 나타난 문장만 자막 페이지로 (skipped 프레임은 changed 가 모두 False)
+        for b, r in zip(blocks, results, strict=True):
+            if b.changed and r.text:
+                svc.subtitles.publish(session_id, "screen", b.text, r.text)
+    return ScreenTranslationResponse(
+        frame_id=frame_id,
+        skipped=frame.skipped,
+        image_width=frame.image_width,
+        image_height=frame.image_height,
+        blocks=[
+            ScreenBlock(
+                id=b.id,
+                text=b.text,
+                translated_text=r.text,
+                confidence=b.confidence,
+                bbox=b.bbox,
+                changed=b.changed,
+                cached=r.cached,
+                language=b.language,
+                polygon=b.polygon,
+                angle=b.angle,
+                error=r.error,
+            )
+            for b, r in zip(blocks, results, strict=True)
+        ],
+        timings=ScreenTimings(
+            decode_ms=frame.decode_ms,
+            ocr_ms=frame.ocr_ms,
+            translate_ms=translate_ms,
+            total_ms=int((time.perf_counter() - start) * 1000),
+        ),
+    )

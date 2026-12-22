@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>번역 낭독 - Albino</title>
+<style>
+  /* 고대비·큰 글자. 외부 글꼴·스크립트는 쓰지 않는다 */
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: #000;
+    color: #fff;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 1.25rem;
+    line-height: 1.6;
+  }
+  main { max-width: 48rem; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.8rem; margin: 0 0 0.5rem; }
+  h2 { font-size: 1.4rem; margin: 1.5rem 0 0.5rem; color: #ffd400; }
+  #status { margin: 0; padding: 0.5rem 0.75rem; border: 2px solid #ffd400; border-radius: 0.3rem; }
+  #live p { font-size: 1.7rem; margin: 0.25rem 0; }
+  fieldset { border: 2px solid #888; border-radius: 0.3rem; padding: 0.75rem 1rem; }
+  legend { padding: 0 0.3rem; }
+  .row { margin: 0.4rem 0; }
+  button, select, input { font: inherit; }
+  button, select {
+    background: #fff;
+    color: #000;
+    border: 2px solid #fff;
+    border-radius: 0.3rem;
+    padding: 0.3rem 0.8rem;
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: #ffd400; border-color: #ffd400; }
+  button:disabled { background: #666; border-color: #666; cursor: not-allowed; }
+  input[type="checkbox"] { width: 1.3rem; height: 1.3rem; vertical-align: middle; }
+  :focus-visible { outline: 4px solid #ffd400; outline-offset: 3px; }
+  .hint { color: #ddd; font-size: 1rem; margin: 0.2rem 0 0; }
+  ol { padding-left: 0; list-style: none; }
+  li { border-top: 1px solid #555; padding: 0.5rem 0; }
+  li button { display: block; font-size: 1rem; margin-top: 0.3rem; }
+  .original { display: block; color: #ccc; font-size: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>번역 낭독</h1>
+  <p id="status" role="status">연결하는 중입니다.</p>
+
+  <h2 id="live-heading">새 문장</h2>
+  <!-- 새 문장이 여기에 추가되면 화면낭독기가 자동으로 읽는다 -->
+  <div id="live" role="log" aria-live="polite" aria-labelledby="live-heading"></div>
+
+  <h2>읽기 설정</h2>
+  <fieldset>
+    <legend>소리와 읽을 내용</legend>
+    <div class="row">
+      <button type="button" id="tts" aria-pressed="false" aria-describedby="tts-hint">소리로 읽기</button>
+      <button type="button" id="stop">지금 읽는 소리 멈추기</button>
+      <p class="hint" id="tts-hint">브라우저가 소리 내어 읽습니다. 화면낭독기를 쓰고 있다면 켜지 않아도 됩니다.</p>
+    </div>
+    <div class="row">
+      <label for="rate">읽는 속도</label>
+      <select id="rate">
+        <option value="0.8">느리게</option>
+        <option value="1" selected>보통</option>
+        <option value="1.3">조금 빠르게</option>
+        <option value="1.6">빠르게</option>
+        <option value="2">아주 빠르게</option>
+      </select>
+    </div>
+    <div class="row"><input type="checkbox" id="screen" checked> <label for="screen">화면 글자 읽기</label></div>
+    <div class="row"><input type="checkbox" id="speech" checked> <label for="speech">대사 읽기</label></div>
+    <div class="row"><input type="checkbox" id="original"> <label for="original">영어 원문도 함께 읽기</label></div>
+  </fieldset>
+
+  <h2 id="history-heading">지난 문장</h2>
+  <p class="hint">최근 문장이 위에 있습니다. 다시 듣기 버튼으로 한 번 더 들을 수 있습니다.</p>
+  <ol id="history" aria-labelledby="history-heading"></ol>
+</main>
+<script>
+(() => {
+  "use strict";
+  const API_PREFIX = __API_PREFIX__;
+  const LIVE_KEEP = 3;      // 새 문장 영역에 남겨 둘 수
+  const HISTORY_KEEP = 50;  // 지난 문장 목록에 남겨 둘 수
+  const RETRY_MS = 10000;   // 연결할 수 없을 때 다시 시도하는 간격
+  const LABEL = { screen: "화면", speech: "대사" };
+
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status");
+  const live = $("live");
+  const history = $("history");
+  const ttsButton = $("tts");
+  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+  const seen = new Set();
+  let ttsOn = false;
+
+  function setStatus(text) {
+    if (statusEl.textContent !== text) statusEl.textContent = text;
+  }
+
+  function wanted(subtitle) {
+    return $(subtitle.kind === "screen" ? "screen" : "speech").checked;
+  }
+
+  // 글자는 모두 textContent 로 넣는다 (HTML 로 해석하지 않음)
+  function sentenceNode(tag, subtitle, withOriginal) {
+    const node = document.createElement(tag);
+    const main = subtitle.translated || subtitle.text;
+    node.textContent = (LABEL[subtitle.kind] || "문장") + ": " + main;
+    if (withOriginal && subtitle.translated) {
+      const original = document.createElement("span");
+      original.className = "original";
+      original.lang = "en"; // 화면낭독기가 영어 발음으로 읽게
+      original.textContent = "원문: " + subtitle.text;
+      node.appendChild(original);
+    }
+    return node;
+  }
+
+  function speak(subtitle) {
+    if (!ttsOn || !synth) return;
+    if (synth.pending) synth.cancel(); // 밀리면 지난 것은 버리고 최신 문장을 읽는다
+    const rate = Number($("rate").value);
+    const say = (text, lang) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang;
+      u.rate = rate;
+      synth.speak(u);
+    };
+    say((LABEL[subtitle.kind] || "문장") + ". " + (subtitle.translated || subtitle.text), "ko-KR");
+    if ($("original").checked && subtitle.translated) say(subtitle.text, "en-US");
+  }
+
+  function addHistory(subtitle, atTop) {
+    const item = sentenceNode("li", subtitle, true);
+    const again = document.createElement("button");
+    again.type = "button";
+    again.textContent = "다시 듣기";
+    again.disabled = !synth;
+    again.addEventListener("click", () => {
+      const before = ttsOn;
+      ttsOn = true;
+      speak(subtitle);
+      ttsOn = before;
+    });
+    item.appendChild(again);
+    if (atTop) history.prepend(item);
+    else history.appendChild(item);
+    while (history.children.length > HISTORY_KEEP) history.lastElementChild.remove();
+  }
+
+  function onSubtitle(subtitle) {
+    if (seen.has(subtitle.id)) return; // 다시 연결할 때 같은 문장을 두 번 읽지 않게
+    seen.add(subtitle.id);
+    addHistory(subtitle, true);
+    if (!wanted(subtitle)) return;
+    live.appendChild(sentenceNode("p", subtitle, $("original").checked));
+    while (live.children.length > LIVE_KEEP) live.firstElementChild.remove();
+    speak(subtitle);
+  }
+
+  function onHistory(list) {
+    // 페이지를 열기 전 문장: 목록에만 넣고 자동으로 읽지 않는다
+    for (const subtitle of list) {
+      if (seen.has(subtitle.id)) continue;
+      seen.add(subtitle.id);
+      addHistory(subtitle, true);
+    }
+  }
+
+  function parse(event, handler) {
+    try {
+      handler(JSON.parse(event.data));
+    } catch (err) {
+      console.error("bad message", err);
+    }
+  }
+
+  const token = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+  const url = API_PREFIX + "/read/" + encodeURIComponent(token) + "/events";
+
+  function connect() {
+    const events = new EventSource(url);
+    events.onopen = () => setStatus("연결되었습니다. 새 문장이 나오면 읽어 드립니다.");
+    events.addEventListener("history", (e) => parse(e, onHistory));
+    events.addEventListener("subtitle", (e) => parse(e, onSubtitle));
+    // 번역이 끝나면 새 문장 영역만 비운다 (지난 문장 목록은 다시 듣기용으로 남긴다)
+    events.addEventListener("clear", () => live.replaceChildren());
+    events.onerror = () => {
+      if (events.readyState === EventSource.CLOSED) {
+        // 주소가 틀렸거나, 방송 전이거나, 접속자가 너무 많을 때
+        events.close();
+        setStatus("연결할 수 없습니다. 방송이 아직 시작되지 않았거나 주소가 바뀌었을 수 있습니다. 잠시 뒤 다시 시도합니다.");
+        setTimeout(connect, RETRY_MS);
+      } else {
+        setStatus("연결이 끊겨 다시 연결하는 중입니다.");
+      }
+    };
+  }
+
+  if (!synth) {
+    ttsButton.disabled = true;
+    $("stop").disabled = true;
+    $("tts-hint").textContent = "이 브라우저는 소리로 읽기를 지원하지 않습니다. 화면낭독기로 들을 수 있습니다.";
+  }
+  ttsButton.addEventListener("click", () => {
+    ttsOn = !ttsOn;
+    ttsButton.setAttribute("aria-pressed", String(ttsOn));
+    if (!ttsOn) synth.cancel();
+  });
+  $("stop").addEventListener("click", () => synth && synth.cancel());
+
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# Flutter 연동 (#8)
+
+Flutter 앱과 서버를 실제로 연결하기 위한 합의 항목, 현재 서버 값, 왕복 지연 측정 방법.
+API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자동 생성, `scripts/export_openapi.py`).
+서버를 띄우면 `http://<서버 IP>:8000/docs` 에서 같은 내용을 볼 수 있다.
+
+## 합의 항목과 현재 서버 값
+
+| 항목 | 현재 서버 | 합의 |
+| --- | --- | --- |
+| 주소 | 개발: `http://<서버 PC IP>:8000`, base path `/api/v1` | ☐ |
+| 이미지 전송 | `multipart/form-data` 의 `image` 파일, PNG 또는 JPEG, 최대 5MB (`MAX_IMAGE_BYTES`) | ☐ |
+| 좌표 | 보낸 이미지 기준 픽셀, 원점 왼쪽 위, `bbox: {x, y, width, height}`. 영역 캡처면 그 영역 기준이고 화면 오프셋·DPI 는 Flutter 가 더한다 | ☐ |
+| 요청 짝 맞추기 | `frameId` (OCR·통합), `requestId` (번역) 를 그대로 돌려준다. 늦게 온 응답은 앱이 버린다 | ☐ |
+| 중복 화면 | `sessionId` 를 보내면 같은 이미지는 OCR 생략 (`skipped: true`). 바뀐 문장만 `changed: true` | ☐ |
+| 번역 종료 | 번역을 멈추면 WS `/stream` 에 `stop` 을 보내거나 `DELETE /sessions/{sessionId}` 를 부른다. 서버가 방송 자막을 지운다 (#61) | ☐ |
+| 자막 웹 주소 | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`·`/audio-stream` 에 같은 값을 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)) | ☐ |
+| 낭독 주소 | 번역을 시작하면 `GET /api/v1/subtitles/{sessionId}/read-url` 의 `url` 을 스트리머에게 보여 주고 복사 버튼 제공 (서버 재시작 시 바뀜, [read-page.md](read-page.md)) | ☐ |
+| 오류 형식 | `{"error": {"code", "message"}}`. 코드 표는 [README](../README.md#오류) | ☐ |
+| 번역 실패·시간 초과 | 화면 번역(`/screen-translations`, WS `/stream`)은 번역기가 느리거나 장애여도 **200**. 번역 못 한 block 만 `translatedText: null` + `error`(`TIMEOUT` / `PROVIDER_UNAVAILABLE`) → 그 문장은 원문 유지. 번역은 최대 1.5초 (#64) | ☐ |
+| 요청 제한 | IP 당 분당 120회, 넘으면 429 + `Retry-After`(초) | ☐ |
+| 디버그 시간 | 응답 `timings` (decodeMs, ocrMs, translateMs, totalMs) | ☐ |
+| 기본 흐름 | 통합(`/screen-translations`) vs 분리(`/ocr` → `/translations`) → 아래 측정으로 결정 | ☐ |
+
+Flutter 팀과 다르게 정해지면 서버를 고치고 `openapi.json` 을 다시 만든다.
+
+## 왕복 지연 측정
+
+앱 PC(또는 서버와 같은 와이파이의 다른 PC)에서 실행한다. 앱처럼 이미지를 인코딩해 보내고 단계별로 나눠 잰다.
+
+```bash
+uv run python scripts/latency_probe.py --url http://<서버 IP>:8000                 # PNG, 통합·분리 비교
+uv run python scripts/latency_probe.py --url http://<서버 IP>:8000 --format jpeg   # JPEG
+uv run python scripts/latency_probe.py --url http://<서버 IP>:8000 --images "shots/*.png"  # 실제 캡처
+```
+
+- `sessionId` 를 보내지 않아 매번 OCR 한다 (중복 생략이 없는 최악 기준).
+- "네트워크·기타" = 클라이언트가 잰 왕복 - 서버가 응답에 적은 처리 시간 (전송·직렬화·대기).
+- 실제 앱 기준 최종 수치는 Flutter 쪽에서 캡처 → 표시까지 재서 아래 표에 더한다.
+
+### 결과
+
+**기준 (같은 PC, 네트워크 없음)** — Apple M3 Pro, macOS, PaddleOCR PP-OCRv6_small (CPU), 번역은 mock (0ms),
+합성 테스트 이미지 12장(1280×720) × 2회:
+
+| 단계 | 통합 중앙값 ms | 통합 p90 ms | 분리 중앙값 ms | 분리 p90 ms |
+| --- | --- | --- | --- | --- |
+| 인코딩 (PNG) | 19 | 32 | 18 | 32 |
+| 디코딩 (서버) | 6 | 6 | 6 | 6 |
+| OCR (서버) | 676 | 874 | 715 | 853 |
+| 번역 (서버) | 0 | 0 | 0 | 0 |
+| 네트워크·기타 | 2 | 3 | 4 | 5 |
+| **합계** | **696** | **884** | **744** | **864** |
+
+- JPEG 로 보내면 인코딩이 19ms → 2ms. 정확도 영향은 실제 스크린샷으로 확인 필요 (#7).
+- 번역(실제 공급자)과 와이파이 전송이 더해지면 늘어난다. 분리 흐름은 HTTP 요청이 두 번이라 네트워크 시간이 두 배.
+
+<!-- TODO(#8): 아래는 Flutter 팀과 함께 채운다 -->
+
+| 환경 | 흐름 | 캡처·인코딩 | 전송 | OCR | 번역 | 응답·표시 | 합계 | 3초 이내 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 앱 PC → 서버 PC (와이파이) | 통합 | | | | | | | |
+| 앱 PC → 서버 PC (와이파이) | 분리 | | | | | | | |
+
+**결정:** 측정 전. 통합은 요청 한 번이라 지연이 짧고, 분리는 단계별로 따로 고치기 쉽다.

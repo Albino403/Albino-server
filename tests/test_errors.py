@@ -191,7 +191,7 @@ def test_translator_down_is_retried_then_503():
         client.app.state.translator = translator
         res = client.post(f"{API}/translations", json=translation_body())
         assert_error(res, 503, "PROVIDER_UNAVAILABLE")
-        assert translator.calls == 3  # 첫 호출 + 재시도 2회
+        assert translator.calls == 2  # 첫 호출 + 재시도 1회
 
 
 # --- 504 TIMEOUT ---
@@ -203,10 +203,23 @@ def test_ocr_timeout(png_bytes):
         assert_error(post_ocr(client, png_bytes), 504, "TIMEOUT")
 
 
-def test_translation_timeout(png_bytes):
+def test_translation_timeout():
     with make_client(translation_timeout_seconds=0.05, translation_max_retries=0) as client:
         client.app.state.translator = HangingTranslator()
-        assert_error(post_screen(client, png_bytes), 504, "TIMEOUT")
+        res = client.post(f"{API}/translations", json=translation_body())
+        assert_error(res, 504, "TIMEOUT")
+
+
+def test_screen_translation_timeout_keeps_original(png_bytes):
+    """화면 번역은 504 대신 OCR 결과를 주고 번역만 비운다 (#64)."""
+    with make_client(translation_timeout_seconds=0.05, translation_max_retries=0) as client:
+        client.app.state.translator = HangingTranslator()
+        res = post_screen(client, png_bytes)
+        assert res.status_code == 200
+        block = res.json()["blocks"][0]
+        assert block["text"]
+        assert block["bbox"]
+        assert (block["translatedText"], block["error"]) == (None, "TIMEOUT")
 
 
 # --- ERR-02 저신뢰 결과는 번역하지 않는다 ---

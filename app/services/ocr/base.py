@@ -4,15 +4,23 @@ from typing import Protocol
 from PIL.Image import Image
 
 from app.core.errors import AppError
+from app.services.ocr.geometry import Polygon
 
 
 @dataclass(frozen=True)
 class OcrLine:
-    """문장 단위로 묶인 인식 결과. bbox = (x, y, width, height), 원본 프레임 기준 픽셀."""
+    """문장 단위로 묶인 인식 결과. bbox = (x, y, width, height), 원본 프레임 기준 픽셀.
+
+    polygon: 글자를 감싸는 기운 상자 네 점 (읽는 방향 기준 왼쪽 위부터 시계 방향).
+             None 이면 bbox 그대로.
+    angle: 읽는 방향 기울기(도, 시계 방향 +). geometry.py 참고 (OCR-08).
+    """
 
     text: str
     confidence: float
     bbox: tuple[int, int, int, int]
+    polygon: Polygon | None = None
+    angle: float = 0.0
 
 
 class OcrEngine(Protocol):

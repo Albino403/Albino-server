@@ -9,6 +9,7 @@ def test_health(client):
     assert body["mockMode"] is True
     assert body["ocr"] == {"ready": True, "engine": "mock"}
     assert body["translator"] == {"ready": True, "provider": "mock"}
+    assert body["stt"] == {"ready": True, "engine": "mock"}
 
 
 def test_ocr_mock(client, png_bytes):
@@ -108,3 +109,31 @@ def test_screen_translations_mock(client, png_bytes):
 
 def test_delete_session(client):
     assert client.delete(f"{API}/sessions/7d1e-unknown").status_code == 204
+
+
+def test_health_stt_unavailable_does_not_change_status(client):
+    from app.services.stt.base import UnavailableSpeechRecognizer
+
+    client.app.state.speech_recognizer = UnavailableSpeechRecognizer("whisper")
+    body = client.get(f"{API}/health").json()
+    assert body["status"] == "ok"
+    assert body["stt"] == {"ready": False, "engine": "whisper"}
+
+
+def test_blocks_have_polygon_and_angle(client, png_bytes):
+    """mock 처럼 기운 상자를 주지 않는 엔진은 bbox 네 꼭짓점과 angle 0 (OCR-08)."""
+    corners = [[412, 588], [768, 588], [768, 626], [412, 626]]
+    ocr = client.post(
+        f"{API}/ocr",
+        files={"image": ("frame.png", png_bytes, "image/png")},
+        data={"frameId": "f1"},
+    ).json()
+    assert ocr["blocks"][0]["polygon"] == corners
+    assert ocr["blocks"][0]["angle"] == 0
+    screen = client.post(
+        f"{API}/screen-translations",
+        files={"image": ("frame.png", png_bytes, "image/png")},
+        data={"frameId": "f1", "targetLanguage": "ko"},
+    ).json()
+    assert screen["blocks"][0]["polygon"] == corners
+    assert screen["blocks"][0]["angle"] == 0
