@@ -97,6 +97,9 @@ class StreamHandler:
             if self.config:
                 # 연결이 끝나면 이 스트림의 세션도 정리한다 (NFR-07)
                 self.svc.sessions.delete(self.config.session_id)
+                # 번역이 끝났으니 방송 자막도 지운다 (#61)
+                if self.svc.subtitles is not None:
+                    self.svc.subtitles.clear(self.config.session_id)
             if self.dropped:
                 logger.info("stream closed, dropped %d stale frames", self.dropped)
 

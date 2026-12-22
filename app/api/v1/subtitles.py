@@ -26,7 +26,8 @@ router = APIRouter(tags=["subtitles"], dependencies=[Depends(require_overlay_acc
             "description": (
                 "Server-Sent Events. `event: subtitle`, "
                 '`data: {"id", "kind": "screen"|"speech", "text", "translated"}`. '
-                "연결한 뒤의 새 자막만 보낸다. 15초마다 `: ping` 주석 줄."
+                "연결한 뒤의 새 자막만 보낸다. 번역이 끝나면 `event: clear` (자막 지우기). "
+                "15초마다 `: ping` 주석 줄."
             ),
         },
         **error_responses(400, 403, 429),

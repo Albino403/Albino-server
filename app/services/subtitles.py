@@ -4,6 +4,7 @@
 
 - 화면 번역: 새로 나타난 문장(changed)의 번역만 (같은 메뉴가 계속 보여도 반복하지 않게)
 - 음성 자막: 확정된 문장(final)
+번역이 끝나면(화면 스트림 종료, 세션 삭제) clear 로 페이지의 자막을 지운다 (#61).
 시청자용 낭독 페이지(#52)는 sessionId 대신 읽기 전용 토큰으로 같은 자막을 받는다.
 메모리에만 두고, 보는 페이지가 없고 오래 쓰지 않은 세션은 지운다. 이미지·오디오는 받지 않는다.
 """
@@ -41,10 +42,15 @@ class Subtitle:
         return asdict(self)
 
 
+# 페이지 큐에 넣는 "자막 지우기" 신호
+CLEAR = None
+Event = Subtitle | None  # None 이면 지우기
+
+
 @dataclass
 class _Channel:
     recent: deque[Subtitle]
-    listeners: set[asyncio.Queue[Subtitle]] = field(default_factory=set)
+    listeners: set[asyncio.Queue[Event]] = field(default_factory=set)
     last_seen: float = 0.0
 
 
@@ -101,11 +107,26 @@ class SubtitleHub:
         subtitle = Subtitle(next(self._ids), kind, text, translated)
         channel = self._channel(session_id)
         channel.recent.append(subtitle)
-        for queue in channel.listeners:
-            if queue.full():  # 느린 페이지는 오래된 자막을 버린다
-                queue.get_nowait()
-            queue.put_nowait(subtitle)
+        self._send(channel, subtitle)
         return subtitle
+
+    def clear(self, session_id: str) -> None:
+        """번역이 끝났을 때: 최근 자막을 비우고 보는 페이지에 지우기 신호를 보낸다 (#61).
+
+        없는 세션이면 아무것도 하지 않는다 (세션을 새로 만들지 않는다).
+        """
+        channel = self._channels.get(session_id)
+        if channel is None:
+            return
+        channel.recent.clear()
+        self._send(channel, CLEAR)
+
+    @staticmethod
+    def _send(channel: _Channel, event: Event) -> None:
+        for queue in channel.listeners:
+            if queue.full():  # 느린 페이지는 오래된 것을 버린다
+                queue.get_nowait()
+            queue.put_nowait(event)
 
     def open(self, session_id: str) -> None:
         """자막이 나오기 전에 세션을 만들어 둔다 (낭독 주소를 먼저 알려 줄 때)."""
@@ -116,9 +137,9 @@ class SubtitleHub:
         return list(channel.recent) if channel else []
 
     @contextlib.contextmanager
-    def listen(self, session_id: str) -> Iterator[asyncio.Queue[Subtitle]]:
-        """자막 페이지 하나의 구독. with 블록을 벗어나면 구독을 끝낸다."""
-        queue: asyncio.Queue[Subtitle] = asyncio.Queue(maxsize=QUEUE_SIZE)
+    def listen(self, session_id: str) -> Iterator[asyncio.Queue[Event]]:
+        """자막 페이지 하나의 구독. with 블록을 벗어나면 구독을 끝낸다. None 은 지우기 신호."""
+        queue: asyncio.Queue[Event] = asyncio.Queue(maxsize=QUEUE_SIZE)
         channel = self._channel(session_id)
         channel.listeners.add(queue)
         try:
@@ -138,6 +159,9 @@ class SubtitleHub:
 def sse_message(subtitle: Subtitle) -> str:
     data = json.dumps(subtitle.to_json(), ensure_ascii=False)
     return f"event: subtitle\nid: {subtitle.id}\ndata: {data}\n\n"
+
+
+SSE_CLEAR = "event: clear\ndata: {}\n\n"
 
 
 def sse_history(subtitles: list[Subtitle]) -> str:
@@ -164,8 +188,8 @@ async def subtitle_events(
             yield ": connected\n\n"  # 헤더를 바로 보내 페이지가 연결됐음을 알게 한다
         while True:
             try:
-                subtitle = await asyncio.wait_for(queue.get(), keepalive)
+                event = await asyncio.wait_for(queue.get(), keepalive)
             except TimeoutError:
                 yield ": ping\n\n"
                 continue
-            yield sse_message(subtitle)
+            yield SSE_CLEAR if event is CLEAR else sse_message(event)

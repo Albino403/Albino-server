@@ -94,6 +94,8 @@
       console.error("bad subtitle", err);
     }
   });
+  // 번역이 끝나면 자막을 바로 지운다
+  events.addEventListener("clear", () => box.replaceChildren());
   events.onerror = () => console.warn("subtitle stream disconnected, retrying");
 })();
 </script>

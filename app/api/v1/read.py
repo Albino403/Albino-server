@@ -26,7 +26,8 @@ router = APIRouter(tags=["subtitles"])
             "content": {"text/event-stream": {}},
             "description": (
                 "Server-Sent Events. 처음에 `event: history` (최근 자막 배열) 한 번, "
-                "이후 새 자막마다 `event: subtitle`. 형식은 /subtitles/{sessionId}/events 와 같다."
+                "이후 새 자막마다 `event: subtitle`, 번역이 끝나면 `event: clear`. "
+                "형식은 /subtitles/{sessionId}/events 와 같다."
             ),
         },
         **error_responses(400, 404, 429),
