@@ -57,6 +57,19 @@ def test_missing_optional_stt_is_only_warning(monkeypatch):
     assert statuses(checks)["음성 인식"] == serve.WARN
 
 
+def test_disabled_audio_stream_skips_stt_check(monkeypatch):
+    monkeypatch.setattr(serve, "installed", lambda module: module != "faster_whisper")
+    checks = serve.preflight(real(stt_engine="whisper", enable_audio_stream=False), True)
+    assert statuses(checks)["음성 자막"] == serve.OK
+    assert "음성 인식" not in statuses(checks)
+
+
+def test_prefetch_stt_skipped_when_audio_stream_disabled(capsys):
+    settings = Settings(stt_engine="whisper", enable_audio_stream=False)
+    assert prefetch_models.prefetch_stt(settings) is True
+    assert "ENABLE_AUDIO_STREAM" in capsys.readouterr().out
+
+
 def test_missing_paddleocr_fails(monkeypatch):
     monkeypatch.setattr(serve, "installed", lambda module: False)
     checks = serve.preflight(real(ocr_engine="paddleocr"), True)
