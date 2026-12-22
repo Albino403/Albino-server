@@ -95,7 +95,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
               "application/json": {
                 "schema": {
@@ -186,7 +186,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
               "application/json": {
                 "schema": {
@@ -307,7 +307,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
               "application/json": {
                 "schema": {
@@ -372,7 +372,7 @@
             "description": "Successful Response"
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
               "application/json": {
                 "schema": {
@@ -452,7 +452,151 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{session_id}/read-url": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Url",
+        "description": "시청자용 낭독 페이지 주소 (#52). 스트리머 앱이 받아 방송 공지·채팅에 알린다.\n\n시청자에게 sessionId 를 주지 않도록 읽기 전용 토큰으로 된 주소를 돌려준다.",
+        "operationId": "read_url_api_v1_subtitles__session_id__read_url_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/read/{token}/events": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Events",
+        "description": "낭독 페이지가 받는 번역문. 지난 자막은 목록용, 새 자막은 자동 낭독용.",
+        "operationId": "read_events_api_v1_read__token__events_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. 처음에 `event: history` (최근 자막 배열) 한 번, 이후 새 자막마다 `event: subtitle`. 형식은 /subtitles/{sessionId}/events 와 같다.",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (낭독 주소의 방송 세션이 없음: 아직 시작 전이거나 서버 재시작으로 주소가 바뀜)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
             "content": {
               "application/json": {
                 "schema": {
@@ -526,7 +670,61 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초)",
+            "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/read/{token}": {
+      "get": {
+        "tags": [
+          "subtitles"
+        ],
+        "summary": "Read Page",
+        "description": "시청자용 낭독 페이지. 새 번역문을 화면낭독기가 읽고, 버튼으로 브라우저 TTS 를 켤 수 있다.\n\n방송 전·재시작 뒤처럼 세션이 없어도 페이지는 열리고, 페이지가 상태를 알려 주며 다시 연결한다.\n토큰은 페이지 스크립트가 주소에서 읽는다.",
+        "operationId": "read_page_read__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
             "content": {
               "text/html": {
                 "schema": {
@@ -951,6 +1149,32 @@
           "ocrMs"
         ],
         "title": "OcrTimings"
+      },
+      "ReadUrlResponse": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "읽기 전용 토큰. 서버를 다시 시작하면 바뀐다"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "낭독 페이지 경로 /read/{token}"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "시청자에게 알릴 주소. 같은 네트워크에서 열 수 있게 이 PC 의 LAN IP 를 쓴다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "path",
+          "url"
+        ],
+        "title": "ReadUrlResponse"
       },
       "ScreenBlock": {
         "properties": {
