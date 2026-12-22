@@ -12,6 +12,7 @@ dependencies = [
     "pillow>=10.4",
     "deepl>=2.1.0",
     "openai>=3.74.1",
+    "prometheus-client>=0.21",
 ]
 
 [dependency-groups]
