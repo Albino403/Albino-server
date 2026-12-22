@@ -190,6 +190,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 - **시연 서버**는 발표용 노트북에서 `uv run python scripts/serve.py` 로 띄웁니다. 설치부터 방화벽·인터넷 없는 시연까지 [`docs/deploy.md`](docs/deploy.md).
+- **자동 배포(CD):** 노트북에서 `uv run python scripts/deploy_watch.py` 를 켜 두면 main 에 머지되고 CI 가 통과한 뒤 약 1분 안에 서버가 새 코드로 다시 뜹니다. 시연 중에는 `.deploy-pause` 파일로 멈춥니다.
 - 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
 
 ## 프로젝트 구조
@@ -211,7 +212,7 @@ app/
   api/pages.py, pages/  자막 화면 /overlay/{sessionId}, 낭독 페이지 /read/{token}
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         시연 서버 실행(serve)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         시연 서버 실행(serve)·자동 배포(deploy_watch)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 docs/            PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)
 tests/           테스트
 ```

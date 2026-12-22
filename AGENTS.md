@@ -48,6 +48,7 @@ uv run python scripts/check.py --fix      # 포맷·자동 수정 후 검증
 uv run pytest tests/test_api.py -q        # 일부 테스트만
 uv run uvicorn app.main:app --reload      # 서버 (http://localhost:8000/docs)
 uv run python scripts/serve.py            # 시연 서버 (점검 + 앱 PC 주소, docs/deploy.md)
+uv run python scripts/deploy_watch.py     # 시연 노트북 자동 배포: main 머지 + CI 통과 시 서버 갱신 (#76)
 ```
 
 ## 구조

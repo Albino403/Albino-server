@@ -24,3 +24,6 @@ venv/
 tests/images/real/*
 !tests/images/real/README.md
 !tests/images/real/labels.json
+
+# 시연 노트북 자동 배포 멈춤 스위치 (scripts/deploy_watch.py, #76)
+.deploy-pause
