@@ -79,11 +79,49 @@
 - 합성 이미지(깨끗한 배경·굵은 글꼴)라 실제 게임의 기울어진 간판은 더 어렵다 → #7 실제 스크린샷 측정 때 함께 본다.
 - 곡선으로 휜 글자(원형 로고 등)는 4점 상자로 표현할 수 없어 범위 밖이다.
 
+## 실제 스크린샷 재측정 (#7)
+
+합성 이미지는 실제 화면보다 쉽다. 실제 게임·영상 스크린샷과 팀원 Windows PC 로 다시 잰다.
+이미지는 저작권 때문에 저장소에 올리지 않고 정답 라벨(`tests/images/real/labels.json`)만 커밋한다.
+모으는 법과 라벨 형식은 [`tests/images/real/README.md`](../tests/images/real/README.md).
+
+### 측정 절차 (팀원 PC 포함)
+
+1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
+2. 실행:
+   ```bash
+   uv sync --group ocr
+   uv run --group ocr python scripts/ocr_real_benchmark.py --dump > ocr-real-<이름>.txt
+   ```
+3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
+4. 서버 기본값은 `OCR_MAX_SIDE=640` (표의 half, #57). half 와 full 을 비교해 작은 글자를 놓치는지 본다.
+   half 도 **1초를 넘으면** 영역 캡처 (표의 region) → GPU 순으로 줄인다 (노션 0.3).
+5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
+
+### 결과
+
+<!-- TODO(#7): 측정 후 표를 채운다. scripts/ocr_real_benchmark.py 출력 그대로 붙이면 된다. -->
+
+| PC | 환경 (스크립트 첫 줄) | 입력 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mac (개발) | 측정 전 | half (기본값) | | | | | | |
+| Mac (개발) | 측정 전 | full | | | | | | |
+| Windows (팀원) | 측정 전 | half (기본값) | | | | | | |
+| Windows (팀원) | 측정 전 | full | | | | | | |
+
+오인식 사례:
+
+| 화면 종류 | 정답 | 인식 결과 | 신뢰도 | 원인 추정 |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+신뢰도 기준값: 측정 전 (현재 `OCR_MIN_CONFIDENCE=0.5`)
+
 ## 한계 / 다음 할 일
 
-- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷을 `tests/images/real/`에 모아 다시 측정해야 한다.
+- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷·Windows PC 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
 - Windows 팀원 PC(CPU 사양 다름)에서도 측정 필요. 1초를 넘으면 영역 캡처 → GPU 순으로 줄인다.
-- 1920×1080 실제 화면에서 `OCR_MAX_SIDE=640` 의 정확도를 확인하고, 떨어지면 960 등으로 조정한다 (#7).
+- 1920×1080 실제 화면에서 `OCR_MAX_SIDE=640` 의 정확도를 확인하고, 떨어지면 960 등으로 조정한다 (#7, #65).
 - 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
 
 ## 재현
@@ -94,4 +132,5 @@ uv run python scripts/make_test_images.py          # 테스트 이미지 + 정�
 uv run --group ocr python scripts/ocr_benchmark.py # 전체 비교 (약 6분)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes full --verbose
 uv run --group ocr python scripts/ocr_rotation_benchmark.py  # 기울어진·뒤집힌 글자 (약 1분)
+uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
 ```
