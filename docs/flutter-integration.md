@@ -14,8 +14,8 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 요청 짝 맞추기 | `frameId` (OCR·통합), `requestId` (번역) 를 그대로 돌려준다. 늦게 온 응답은 앱이 버린다 | ☐ |
 | 중복 화면 | `sessionId` 를 보내면 같은 이미지는 OCR 생략 (`skipped: true`). 바뀐 문장만 `changed: true` | ☐ |
 | 번역 종료 | 번역을 멈추면 WS `/stream` 에 `stop` 을 보내거나 `DELETE /sessions/{sessionId}` 를 부른다. 서버가 방송 자막을 지운다 (#61) | ☐ |
-| 자막 웹 주소 | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`·`/audio-stream` 에 같은 값을 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)) | ☐ |
-| 낭독 주소 | 번역을 시작하면 `GET /api/v1/subtitles/{sessionId}/read-url` 의 `url` 을 스트리머에게 보여 주고 복사 버튼 제공 (서버 재시작 시 바뀜, [read-page.md](read-page.md)) | ☐ |
+| 자막 웹 주소 (확장 제안) | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`(또는 `/screen-translations`)에 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)). 항상 켜져 있다 | ☐ |
+| 선택 기능 (이번 범위 밖) | 음성 자막 WS `/audio-stream`, 낭독 주소 `GET /api/v1/subtitles/{sessionId}/read-url` 은 **서버 기본값에서 꺼져 있다** (#66). 꺼져 있으면 `/audio-stream` 은 `NOT_FOUND` 오류 메시지 후 1008 로 닫히고, 낭독 주소는 404 `NOT_FOUND`. `/health` 의 `stt.engine` 은 `disabled`. **앱에서 호출하지 않는다.** 쓰려면 서버 `.env` 에 `ENABLE_AUDIO_STREAM=true` / `ENABLE_READ_PAGE=true` ([stt-poc.md](stt-poc.md), [read-page.md](read-page.md)) | ☐ |
 | 오류 형식 | `{"error": {"code", "message"}}`. 코드 표는 [README](../README.md#오류) | ☐ |
 | 번역 실패·시간 초과 | 화면 번역(`/screen-translations`, WS `/stream`)은 번역기가 느리거나 장애여도 **200**. 번역 못 한 block 만 `translatedText: null` + `error`(`TIMEOUT` / `PROVIDER_UNAVAILABLE`) → 그 문장은 원문 유지. 번역은 최대 1.5초 (#64) | ☐ |
 | 요청 제한 | IP 당 분당 120회, 넘으면 429 + `Retry-After`(초) | ☐ |

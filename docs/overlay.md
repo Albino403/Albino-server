@@ -15,10 +15,13 @@ POST /screen-translations (sessionId) ─┘
 | 출처 | 나오는 것 | 안 나오는 것 |
 | --- | --- | --- |
 | 화면 번역 (`/stream`, `/screen-translations`) | 새로 나타난 문장(`changed: true`)의 번역 | 같은 화면이 계속 보일 때(반복하지 않음), 번역 실패한 문장 |
-| 음성 자막 (`/audio-stream`) | 확정된 문장(`final`). 번역이 실패하면 원문 | 말하는 중 미리보기(`partial`) |
+| 음성 자막 (`/audio-stream`, 선택 기능) | 확정된 문장(`final`). 번역이 실패하면 원문 | 말하는 중 미리보기(`partial`) |
+
+음성 자막은 이번 범위 밖이라 서버 기본값에서 꺼져 있다 (`ENABLE_AUDIO_STREAM=true` 로 켬, #66).
+기본 상태에서는 화면 번역 자막만 나온다.
 
 `sessionId` 를 보낸 요청만 나온다. 앱은 실행할 때 무작위 ID(UUID 등)를 하나 만들어
-`/stream` 과 `/audio-stream` 에 **같은 값**을 보내고, 자막 주소를 사용자에게 보여 준다.
+`/stream` (음성 자막을 켰다면 `/audio-stream` 에도) **같은 값**을 보내고, 자막 주소를 사용자에게 보여 준다.
 세션 ID 는 영문·숫자·`-`·`_`·`.` 만, 128자까지 쓴다.
 
 ## 사용법
@@ -57,7 +60,7 @@ POST /screen-translations (sessionId) ─┘
 - 다른 PC(예: 방송용 PC)에서 열어야 하면 `.env` 에 `OVERLAY_ALLOW_REMOTE=true`.
   이때는 세션 ID 를 추측하기 어려운 값(UUID)으로 쓴다.
 - 터널·프록시(cloudflared 등)를 거친 요청은 프록시 헤더(`X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`,
-  `X-Real-IP`)가 붙어 있으면 다른 PC 요청으로 보고 막는다. 시청자에게는 이 주소 대신 낭독 페이지([read-page.md](read-page.md))를 알린다.
+  `X-Real-IP`)가 붙어 있으면 다른 PC 요청으로 보고 막는다. 시청자용 낭독 페이지([read-page.md](read-page.md))는 선택 기능이라 기본으로 꺼져 있다 (`ENABLE_READ_PAGE=true`, #66).
 
 ## 동작 방식
 
