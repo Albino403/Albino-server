@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, UploadFile
 
-from app.api.deps import OcrDep, SessionDep, SettingsDep
+from app.api.deps import MetricsDep, OcrDep, SessionDep, SettingsDep
 from app.schemas.common import error_responses
 from app.schemas.ocr import OcrResponse, OcrTimings
 from app.services.frame import recognize_frame
@@ -20,6 +20,7 @@ async def ocr(
     settings: SettingsDep,
     engine: OcrDep,
     sessions: SessionDep,
+    metrics: MetricsDep,
     image: Annotated[UploadFile, File(description="PNG 또는 JPEG")],
     frame_id: Annotated[str, Form(alias="frameId")],
     session_id: Annotated[str | None, Form(alias="sessionId")] = None,
@@ -28,6 +29,7 @@ async def ocr(
 ) -> OcrResponse:
     data = await read_upload(image, settings.max_image_bytes)
     frame = await recognize_frame(settings, engine, sessions, data, session_id, min_confidence)
+    metrics.observe_frame(frame.skipped, frame.ocr_ms)
     return OcrResponse(
         frame_id=frame_id,
         skipped=frame.skipped,

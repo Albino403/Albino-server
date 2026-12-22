@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import CacheDep, SessionDep, SettingsDep, TranslatorDep
+from app.api.deps import CacheDep, MetricsDep, SessionDep, SettingsDep, TranslatorDep
 from app.schemas.common import error_responses
 from app.schemas.translation import (
     TranslationItemOut,
@@ -32,6 +32,7 @@ async def translations(
     translator: TranslatorDep,
     cache: CacheDep,
     sessions: SessionDep,
+    metrics: MetricsDep,
 ) -> TranslationResponse:
     validate_languages(settings, body.source_language, body.target_language)
     texts = [item.text for item in body.items]
@@ -65,6 +66,7 @@ async def translations(
             memory,
             glossary,
         )
+    metrics.observe_translations(results, translate_ms)
     return TranslationResponse(
         request_id=body.request_id,
         provider=translator.provider,

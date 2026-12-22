@@ -8,6 +8,7 @@ from app.schemas.screen_translation import ScreenBlock, ScreenTimings, ScreenTra
 from app.services.cache import TranslationCache
 from app.services.frame import recognize_frame
 from app.services.language import UNKNOWN
+from app.services.metrics import Metrics
 from app.services.ocr import OcrEngine
 from app.services.session import SessionStore, SessionTerms
 from app.services.subtitles import SubtitleHub
@@ -28,6 +29,7 @@ class ScreenServices:
     cache: TranslationCache
     sessions: SessionStore
     subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
+    metrics: Metrics | None = None  # 처리 시간·결과 기록 (#79)
 
 
 async def translate_screen(
@@ -86,6 +88,11 @@ async def translate_screen(
         for b, r in zip(blocks, results, strict=True):
             if b.changed and r.text:
                 svc.subtitles.publish(session_id, "screen", b.text, r.text)
+    total_ms = int((time.perf_counter() - start) * 1000)
+    if svc.metrics is not None:
+        svc.metrics.observe_frame(frame.skipped, frame.ocr_ms)
+        svc.metrics.observe_translations(results, translate_ms)
+        svc.metrics.observe_screen(total_ms)
     return ScreenTranslationResponse(
         frame_id=frame_id,
         skipped=frame.skipped,
@@ -111,6 +118,6 @@ async def translate_screen(
             decode_ms=frame.decode_ms,
             ocr_ms=frame.ocr_ms,
             translate_ms=translate_ms,
-            total_ms=int((time.perf_counter() - start) * 1000),
+            total_ms=total_ms,
         ),
     )
