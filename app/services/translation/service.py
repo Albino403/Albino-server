@@ -256,6 +256,7 @@ async def translate_with_cache(
     context: list[str] | None = None,
     memory: TermMemory | None = None,
     glossary: dict[str, str] | None = None,
+    keep_original_on_failure: bool = False,
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
 
@@ -267,7 +268,9 @@ async def translate_with_cache(
               용어집 내용별로 따로 캐시한다 (다른 용어집으로 번역한 결과를 재사용하지 않게).
 
     일부 문장만 실패하면(응답 내용 오류) 그 문장만 text None + error 로 돌려준다 (ERR-03).
-    공급자 장애면 AppError(503/504) 를 던진다.
+    공급자 장애·시간 초과면 AppError(503/504) 를 던진다.
+    keep_original_on_failure=True 면 던지지 않고 번역하지 못한 문장만 text None +
+    error(PROVIDER_UNAVAILABLE / TIMEOUT). 캐시에 있던 번역은 그대로 돌려준다 (화면 번역, #64).
 
     반환: (texts 와 같은 순서의 결과, 번역 소요 ms)
     """
@@ -298,7 +301,15 @@ async def translate_with_cache(
                 return await call_translator_learning(*args, *extra)
             return TranslationOutput(await call_translator(*args, *extra))
 
-        batch = await _translate_splitting(run, unique)
+        try:
+            batch = await _translate_splitting(run, unique)
+        except AppError as exc:
+            if not keep_original_on_failure or exc.status_code not in RETRYABLE_STATUS:
+                raise
+            logger.warning(
+                "translation failed (%s), keeping %d texts original", exc.code, len(unique)
+            )
+            batch = _Batch([None] * len(unique), [exc.code] * len(unique), {})
         if memory is not None:
             memory.add(batch.new_terms)
         for text, out, error in zip(unique, batch.texts, batch.errors, strict=True):
@@ -334,6 +345,7 @@ async def translate_auto(
     context: list[str] | None = None,
     memory: TermMemory | None = None,
     glossary: dict[str, str] | None = None,
+    keep_original_on_failure: bool = False,
 ) -> tuple[list[TranslatedText], int]:
     """sourceLanguage=auto: 판별한 언어별로 묶어 번역한다 (OCR-06).
 
@@ -363,6 +375,7 @@ async def translate_auto(
             context,
             memory,
             glossary,
+            keep_original_on_failure,
         )
         total_ms += ms
         for i, r in zip(idxs, out, strict=True):

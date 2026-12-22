@@ -50,6 +50,8 @@ async def translate_screen(
     blocks = frame.blocks
     texts = [b.text for b in blocks]
     policy = RetryPolicy.from_settings(svc.settings)
+    # 번역이 시간 초과·장애여도 504/503 대신 OCR 결과와 캐시 번역은 돌려주고, 못 한 문장만
+    # translatedText null + error (#64). 앱은 그 문장의 원문을 유지한다.
     # 세션이 있으면 고유명사 번역을 세션 안에서 일관되게 (TRN-07)
     memory = SessionTerms(svc.sessions, session_id) if session_id else None
     if source_language == AUTO:
@@ -64,6 +66,7 @@ async def translate_screen(
             policy,
             frame.previous_texts,
             memory,
+            keep_original_on_failure=True,
         )
     else:
         results, translate_ms = await translate_with_cache(
@@ -76,6 +79,7 @@ async def translate_screen(
             policy,
             frame.previous_texts,
             memory,
+            keep_original_on_failure=True,
         )
     if session_id and svc.subtitles is not None:
         # 새로 나타난 문장만 자막 페이지로 (skipped 프레임은 changed 가 모두 False)
