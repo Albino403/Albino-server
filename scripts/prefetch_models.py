@@ -36,7 +36,11 @@ def prefetch_ocr(settings: Settings) -> bool:
         return False
     start = time.perf_counter()
     # 글자 방향 판별 모델(#17)은 엔진 기본값으로 함께 받는다
-    engine = PaddleOcrEngine(det_model=settings.ocr_det_model, rec_model=settings.ocr_rec_model)
+    engine = PaddleOcrEngine(
+        det_model=settings.ocr_det_model,
+        rec_model=settings.ocr_rec_model,
+        enable_mkldnn=settings.ocr_enable_mkldnn,
+    )
     engine.recognize(Image.new("RGB", (320, 120), "white"))  # 한 번 돌려 모두 받았는지 확인
     cache = Path.home() / ".paddlex" / "official_models"
     print(
