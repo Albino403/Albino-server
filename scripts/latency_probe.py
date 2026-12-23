@@ -5,12 +5,16 @@
     uv run python scripts/latency_probe.py --url http://<서버 IP>:8000
     uv run python scripts/latency_probe.py --url http://localhost:8000 --format jpeg --runs 10
     uv run python scripts/latency_probe.py --images "shots/*.png"
+    uv run python scripts/latency_probe.py --url http://<서버 IP>:8000 --interval 1 --runs 20
 
 두 흐름을 비교해 기본 흐름을 정하는 데 쓴다 (노션 백엔드 4장, NFR-01 3초).
 - integrated: POST /screen-translations 한 번
 - split:      POST /ocr → 바뀐 문장만 POST /translations
 
 표의 "네트워크·기타" = 클라이언트가 잰 왕복 시간 - 서버가 적은 처리 시간 (전송, 직렬화, 대기).
+
+--interval 을 주면 앱처럼 프레임 사이를 그만큼 띄워 보낸다. 방송 송출과 함께 돌려
+와이파이 업로드를 나눠 쓸 때의 지연을 잰다 (#86).
 """
 
 import argparse
@@ -20,6 +24,7 @@ import os
 import statistics
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -167,6 +172,41 @@ def table(results: dict[str, dict[str, tuple[float, float]]]) -> str:
     return "\n".join(lines)
 
 
+NFR01_MS = 3000
+
+
+def run_flow(
+    client: httpx.Client,
+    probe: Callable[..., Sample],
+    images: list[Image.Image],
+    fmt: str,
+    runs: int,
+    interval: float = 0.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[Sample]:
+    """워밍업 1회 뒤 이미지 × runs 프레임을 보낸다. interval 초만큼 프레임 시작 간격을 맞춘다."""
+    flow = probe.__name__.removeprefix("probe_")
+    probe(client, images[0], fmt, "warmup")
+    samples = []
+    n = 0
+    for _ in range(runs):
+        for img in images:
+            n += 1
+            start = time.perf_counter()
+            # sessionId 를 보내지 않으므로 매번 OCR 한다 (중복 생략 없이 최악 기준)
+            samples.append(probe(client, img, fmt, f"{flow}-{n}"))
+            if interval > 0:
+                sleep(max(0.0, interval - (time.perf_counter() - start)))
+    return samples
+
+
+def over_budget(samples: list[Sample], budget_ms: float = NFR01_MS) -> str:
+    """NFR-01(3초) 초과 횟수와 최댓값 한 줄."""
+    over = sum(s.total > budget_ms for s in samples)
+    worst = max(s.total for s in samples)
+    return f"{len(samples)}프레임, 3초 초과 {over}회, 최대 {worst:.0f} ms"
+
+
 def auth_headers() -> dict[str, str]:
     """서버에 APP_TOKEN 이 있으면 같은 값을 환경 변수 APP_TOKEN 으로 주고 실행한다 (#91, #92)."""
     token = os.environ.get("APP_TOKEN", "")
@@ -181,6 +221,9 @@ def main() -> None:
     ap.add_argument("--flows", default="integrated,split")
     ap.add_argument("--runs", type=int, default=3, help="이미지마다 반복 횟수")
     ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument(
+        "--interval", type=float, default=0.0, help="프레임 시작 간격(초). 0 = 쉬지 않고 연속"
+    )
     args = ap.parse_args()
 
     paths = sorted(glob.glob(args.images))
@@ -194,19 +237,12 @@ def main() -> None:
         health = client.get(f"{API}/health").json()
         print(f"서버: {args.url} · {health}")
         print(f"이미지 {len(images)}장 × {args.runs}회 · 형식 {args.format}\n")
+        if args.interval > 0:
+            print(f"프레임 간격 {args.interval}초\n")
         for flow in args.flows.split(","):
-            probe = probes[flow]
-            probe(client, images[0], args.format, "warmup")  # 워밍업
-            samples = []
-            n = 0
-            for _ in range(args.runs):
-                for img in images:
-                    n += 1
-                    # sessionId 를 보내지 않으므로 매번 OCR 한다 (중복 생략 없이 최악 기준)
-                    samples.append(probe(client, img, args.format, f"{flow}-{n}"))
+            samples = run_flow(client, probes[flow], images, args.format, args.runs, args.interval)
             results[flow] = summarize(samples)
-            over = sum(s.total > 3000 for s in samples)
-            print(f"{flow}: {len(samples)}프레임, 3초 초과 {over}회")
+            print(f"{flow}: {over_budget(samples)}")
 
     print()
     print(table(results))

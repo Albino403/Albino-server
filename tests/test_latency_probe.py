@@ -60,6 +60,36 @@ def test_percentile():
     assert probe.percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 90) == 9
 
 
+def test_run_flow_sends_warmup_then_each_frame(client):
+    images = [IMG, IMG]
+    samples = probe.run_flow(client, probe.probe_integrated, images, "png", runs=2)
+    assert len(samples) == 4  # 워밍업은 결과에 넣지 않는다
+
+
+def test_run_flow_waits_rest_of_interval(client):
+    waits = []
+    probe.run_flow(
+        client, probe.probe_integrated, [IMG], "png", runs=3, interval=5.0, sleep=waits.append
+    )
+    assert len(waits) == 3
+    # 남은 시간만 기다린다: 처리 시간이 있으니 간격보다 짧고 0 이상
+    assert all(0 <= w < 5.0 for w in waits)
+
+
+def test_run_flow_no_wait_without_interval(client):
+    waits = []
+    probe.run_flow(client, probe.probe_integrated, [IMG], "png", runs=2, sleep=waits.append)
+    assert waits == []
+
+
+def test_over_budget():
+    samples = [
+        probe.Sample(encode=0, roundtrip=1000),
+        probe.Sample(encode=100, roundtrip=3500),
+    ]
+    assert probe.over_budget(samples) == "2프레임, 3초 초과 1회, 최대 3600 ms"
+
+
 def test_auth_headers_from_env(monkeypatch):
     monkeypatch.delenv("APP_TOKEN", raising=False)
     assert probe.auth_headers() == {}

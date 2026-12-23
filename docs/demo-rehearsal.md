@@ -26,6 +26,7 @@ uv run python scripts/demo_check.py --url http://<서버 주소>:8000
 | API 키가 저장소와 앱에 없음 | 저장소: 자동 (키 모양 검색) · 앱: Flutter 팀 확인 | 백엔드 + Flutter |
 | Flutter 연결 상태 실제 지연·OCR 실패 기록 | `latency_probe.py` + 앱 측정 → [`flutter-integration.md`](flutter-integration.md) | 백엔드 + Flutter |
 | 시연 서버 환경 준비 ([`deploy.md`](deploy.md)) | #36 | 백엔드 |
+| 방송 송출 중에도 3초 이내 | `latency_probe.py --interval 1` 송출 끔·켬 비교 → [`deploy.md`](deploy.md) 7장 (#86) | 백엔드 + Flutter |
 
 ## 리허설 순서 (제안)
 

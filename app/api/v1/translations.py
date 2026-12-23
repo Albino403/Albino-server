@@ -24,7 +24,7 @@ router = APIRouter(tags=["translations"])
 @router.post(
     "/translations",
     response_model=TranslationResponse,
-    responses=error_responses(400, 413, 429, 500, 503, 504),
+    responses=error_responses(400, 401, 413, 429, 500, 503, 504),
 )
 async def translations(
     body: TranslationRequest,
