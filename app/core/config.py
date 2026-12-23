@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +47,12 @@ class Settings(BaseSettings):
     # 시청자용 낭독 페이지(/read/{token}) 한 세션에 동시에 연결할 수 있는 최대 수 (#52).
     # 넘으면 429 TOO_MANY_VIEWERS. 낭독 페이지는 토큰만 맞으면 다른 기기에서도 열린다
     read_max_viewers: int = 100
+
+    # 앱 접속 토큰 (#91). 비어 있으면 검사하지 않는다 (로컬 시연·mock 연동).
+    # 값이 있으면 OCR·번역·화면 번역·세션 요청과 WS 연결에 X-App-Token 헤더가
+    # 같아야 한다 (401 UNAUTHORIZED). 학교 서버처럼 외부에서 접속할 수 있는 곳에서는 꼭 설정.
+    # 로그·오류 메시지에 값을 남기지 않는다
+    app_token: SecretStr = SecretStr("")
 
     # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
     rate_limit_per_minute: int = 120
