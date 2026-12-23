@@ -1,5 +1,8 @@
 # Windows 노트북 측정 절차 (#7)
 
+> **지금은 쓰지 않는다 (2026-12-23).** 시연 서버를 Mac(Apple Silicon)에서 돌리기로 해서 Windows 측정은 #7 에서 뺐다 (#81).
+> 서버를 Windows 노트북으로 옮기게 되면 그때 이 절차를 따른다. 실제 스크린샷 인식률은 Mac 에서 잰다 ([`ocr-poc.md`](ocr-poc.md) "실제 스크린샷 재측정").
+
 발표용 Windows 노트북(x86 CPU)에서 OCR 속도·정확도와 서버 왕복 지연을 재는 절차다.
 지금까지 측정은 Apple Silicon Mac 과 x86 Linux 컨테이너에서만 했다. 시연은 Windows 노트북에서 하므로
 이 측정 결과로 OCR 설정값(oneDNN, 신뢰도 기준, 축소 하한)과 대안(영역 캡처, Windows 내장 OCR #67)을 정한다.

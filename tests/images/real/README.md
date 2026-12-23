@@ -40,7 +40,7 @@
 uv sync --group ocr
 uv run --group ocr python scripts/ocr_real_benchmark.py          # 전체 화면 + 축소(640) + 영역
 uv run --group ocr python scripts/ocr_real_benchmark.py --dump   # 이미지별 오인식 사례 출력
-uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # x86(Windows) PC: oneDNN 끔·켬 비교 (#71)
+uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # x86(Windows) PC 에서 잴 때만: oneDNN 끔·켬 비교 (#71)
 ```
 
-결과 표는 `docs/ocr-poc.md` 의 "실제 스크린샷" 절에 붙인다. Windows 노트북 전체 절차는 [`docs/windows-measurement.md`](../../../docs/windows-measurement.md).
+결과 표는 `docs/ocr-poc.md` 의 "실제 스크린샷" 절에 붙인다. 측정은 시연 서버인 Mac 에서 한다 (#81). 서버를 Windows 로 옮길 때의 절차는 [`docs/windows-measurement.md`](../../../docs/windows-measurement.md).

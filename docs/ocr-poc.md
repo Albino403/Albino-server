@@ -85,7 +85,7 @@
 
 - x86 CPU 에서는 PaddleOCR 이 oneDNN(MKLDNN) 가속을 쓰는데, 이 버전 조합에서는 첫 추론이 실패한다:
   `NotImplementedError: (Unimplemented) ConvertPirAttribute2RuntimeAttribute not support [pir::ArrayAttribute<pir::DoubleAttribute>]`
-- Apple Silicon 은 oneDNN 을 쓰지 않아서 위 측정에서는 드러나지 않았다. **Windows 시연 노트북(x86)도 같은 경로**라 같은 오류가 날 수 있다.
+- Apple Silicon 은 oneDNN 을 쓰지 않아서 위 측정에서는 드러나지 않았다. 시연 서버는 Mac 이라 영향이 없고 (#81), **서버를 x86(Windows) 으로 옮기면** 같은 오류가 날 수 있다.
 - `FLAGS_use_mkldnn=0` 환경 변수는 효과가 없고, `PaddleOCR(enable_mkldnn=False)` 로 고쳐진다.
   → 설정 `OCR_ENABLE_MKLDNN`(기본 `false`) 추가.
 
@@ -155,23 +155,22 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 ## 실제 스크린샷 재측정 (#7)
 
-합성 이미지는 실제 화면보다 쉽다. 실제 게임·영상 스크린샷과 팀원 Windows PC 로 다시 잰다.
+합성 이미지는 실제 화면보다 쉽다. 실제 게임·영상 스크린샷으로 **시연 서버인 Mac 에서** 다시 잰다 (Windows 측정은 뺌, #81).
 이미지는 저작권 때문에 저장소에 올리지 않고 정답 라벨(`tests/images/real/labels.json`)만 커밋한다.
 모으는 법과 라벨 형식은 [`tests/images/real/README.md`](../tests/images/real/README.md).
 
-### 측정 절차 (팀원 PC 포함)
+### 측정 절차
 
-Windows 노트북은 설치부터 지연 측정·결과 판단까지 [`windows-measurement.md`](windows-measurement.md) 를 따른다.
+서버를 Windows 로 옮기게 되면 그 PC 는 [`windows-measurement.md`](windows-measurement.md) 를 따른다.
 
 1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
-2. 실행 (Windows·Intel·AMD 같은 x86 PC 는 `--mkldnn both` 로 oneDNN 끔·켬을 함께 잰다, #71):
+2. 실행 (Mac):
    ```bash
    uv sync --group ocr
-   uv run --group ocr python scripts/ocr_real_benchmark.py --dump --mkldnn both > ocr-real-<이름>.txt
+   uv run --group ocr python scripts/ocr_real_benchmark.py --dump > ocr-real-mac.txt
    ```
-   Apple Silicon 은 oneDNN 을 쓰지 않으므로 `--mkldnn` 없이 실행한다.
+   x86(Windows·Intel·AMD) PC 에서 잴 때만 `--mkldnn both` 로 oneDNN 끔·켬을 함께 잰다 (#71).
 3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
-   oneDNN 켬이 **실패하지 않고 더 빠르면** 그 PC 의 `.env` 에 `OCR_ENABLE_MKLDNN=true` 를 쓸 수 있다.
 4. 서버 기본값은 `OCR_MAX_SIDE=640` (표의 half, #57). half 와 full 을 비교해 작은 글자를 놓치는지 본다.
    half 도 **1초를 넘으면** 영역 캡처 (표의 region) → GPU 순으로 줄인다 (노션 0.3).
 5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
@@ -182,12 +181,8 @@ Windows 노트북은 설치부터 지연 측정·결과 판단까지 [`windows-m
 
 | PC | 환경 (스크립트 첫 줄) | 입력 | oneDNN | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mac (개발) | 측정 전 | half (기본값) | 끔 (해당 없음) | | | | | | |
-| Mac (개발) | 측정 전 | full | 끔 (해당 없음) | | | | | | |
-| Windows (팀원) | 측정 전 | half (기본값) | 끔 | | | | | | |
-| Windows (팀원) | 측정 전 | half (기본값) | 켬 | | | | | | |
-| Windows (팀원) | 측정 전 | full | 끔 | | | | | | |
-| Windows (팀원) | 측정 전 | full | 켬 | | | | | | |
+| Mac (시연 서버) | 측정 전 | half (기본값) | 해당 없음 | | | | | | |
+| Mac (시연 서버) | 측정 전 | full | 해당 없음 | | | | | | |
 
 오인식 사례:
 
@@ -199,8 +194,8 @@ Windows 노트북은 설치부터 지연 측정·결과 판단까지 [`windows-m
 
 ## 한계 / 다음 할 일
 
-- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷·Windows PC 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
-- Windows 팀원 PC(CPU 사양 다름)에서도 측정 필요. 1초를 넘으면 영역 캡처 → GPU 순으로 줄인다.
+- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
+- 시연 서버가 Mac 이라 Windows PC 측정은 하지 않는다 (#81). 서버를 Windows 로 옮기면 [`windows-measurement.md`](windows-measurement.md).
 - 1440p·4K 에서 640 고정은 작은 글자를 놓친다 (위 "고해상도 캡처"). `OCR_MIN_SCALE` 기본값을 팀에서 정한다 (#65).
 - 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
 

@@ -1,6 +1,8 @@
-# 시연 서버 실행 절차 (발표용 노트북, 로컬)
+# 시연 서버 실행 절차 (Mac 노트북, 로컬)
 
 시연 서버는 **발표용 노트북에서 로컬로** 띄운다 (2026-12-21 결정, #36).
+서버 노트북은 **Mac(Apple Silicon)** 이고, 앱은 **Windows PC** 에서 같은 와이파이로 접속한다 (2026-12-23 결정, #81).
+OCR 처리 시간은 이 Mac 에서 잰 값(1280×720 → 0.29초, [`ocr-poc.md`](ocr-poc.md))을 기준으로 한다.
 클라우드·HTTPS·Docker 는 쓰지 않는다. 비용이 없고, 화면 이미지가 노트북 밖으로 나가지 않으며(NFR-06),
 OCR·음성 인식은 인터넷 없이 돈다.
 선택 사항인 모니터링(Prometheus·Grafana)만 Docker Compose 로 띄운다 ([`monitoring.md`](monitoring.md), #79).
@@ -15,14 +17,14 @@ cp .env.example .env                         # 2. 설정 (처음 한 번, 아래
 uv run python scripts/prefetch_models.py     # 3. 모델 미리 받기 (인터넷 있을 때 한 번)
 uv run python scripts/serve.py               # 4. 실행 → 출력된 "앱 PC" 주소를 앱에 입력
                                              #    (main 머지 시 자동 갱신: scripts/deploy_watch.py, 아래 "자동 배포")
-uv run python scripts/demo_check.py --url http://<노트북 IP>:8000   # 5. 앱 PC 에서 점검
+uv run python scripts/demo_check.py --url http://<Mac IP>:8000   # 5. 앱 PC 에서 점검
 ```
 
 ## 1. 설치 (처음 한 번)
 
-| | Windows | macOS |
+| | macOS (시연 서버) | Windows (서버를 옮길 때) |
 | --- | --- | --- |
-| uv | `winget install astral-sh.uv` | `brew install uv` |
+| uv | `brew install uv` | `winget install astral-sh.uv` |
 | 코드 | `git clone https://github.com/Albino403/Albino-server.git` | 같음 |
 | 의존성 | `uv sync --group ocr --group stt` | 같음 |
 
@@ -39,7 +41,7 @@ uv run python scripts/demo_check.py --url http://<노트북 IP>:8000   # 5. 앱 
 | `TRANSLATOR_PROVIDER` | `deepl` 또는 `openai` | 팀 결정 전이면 둘 중 키가 있는 쪽 (#3, #10) |
 | `DEEPL_API_KEY` / `OPENAI_API_KEY` | 담당자가 직접 입력 | **채팅·문서·커밋에 붙여 넣지 않는다** |
 | `OCR_ENGINE` | `paddleocr` | 기본값 그대로 |
-| `OCR_ENABLE_MKLDNN` | `false` | x86 CPU 에서 켜면 OCR 이 실패할 수 있다. 시연 노트북에서 `scripts/ocr_benchmark.py --mkldnn both` 로 켜도 되는지 먼저 확인 ([docs/ocr-poc.md](ocr-poc.md#x86-cpu-와-onednn-71)) |
+| `OCR_ENABLE_MKLDNN` | `false` | 기본값 그대로. Mac(Apple Silicon)은 oneDNN 을 쓰지 않는다. 서버를 x86(Windows) 으로 옮기면 켜면 실패할 수 있으니 [windows-measurement.md](windows-measurement.md) 로 먼저 확인 (#71) |
 | `STT_ENGINE` | `whisper` | 음성 자막을 안 쓰면 `mock` |
 
 나머지(제한 시간, 요청 제한 120회/분 등)는 기본값 그대로 둔다. `.env` 는 git 에 올라가지 않는다.
@@ -108,25 +110,32 @@ uv run python scripts/deploy_watch.py --groups ocr,stt  # 음성 자막도 쓰�
 
 ## 5. 앱 PC 에서 연결
 
-**앱을 같은 노트북에서 실행하면** 앱 서버 주소에 `http://localhost:8000` 을 넣으면 끝이다 (네트워크·방화벽 신경 쓸 필요 없음).
-
-**앱을 다른 PC 에서 실행하면**
+서버(Mac)와 앱(Windows PC)이 다른 컴퓨터라 네트워크로 연결한다.
 
 1. 두 PC 를 **같은 와이파이**에 연결한다.
-2. 노트북 방화벽에서 포트 8000 을 연다.
-   - Windows: 처음 실행할 때 뜨는 방화벽 창에서 **개인 네트워크 허용**. 창이 안 떴거나 거부했다면 관리자 PowerShell 에서
+2. Mac 방화벽에서 포트 8000 을 연다.
+   - macOS: 서버를 처음 띄울 때 "수신 연결을 허용하시겠습니까" 창이 뜨면 **허용**. 놓쳤다면 시스템 설정 → 네트워크 → 방화벽 → 옵션에서 python 을 "수신 연결 허용"으로 바꾼다.
+   - Windows (서버를 Windows 로 옮겼을 때): 처음 실행할 때 뜨는 방화벽 창에서 **개인 네트워크 허용**. 창이 안 떴거나 거부했다면 관리자 PowerShell 에서
      ```powershell
      New-NetFirewallRule -DisplayName "Albino 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
      ```
      와이파이가 "공용 네트워크"로 잡혀 있으면 설정 → 네트워크 → 와이파이 속성에서 "개인 네트워크"로 바꾼다.
-   - macOS: 시스템 설정 → 네트워크 → 방화벽이 켜져 있으면 "옵션"에서 python 의 수신 연결을 허용한다.
-3. 앱 PC 브라우저에서 `http://<노트북 IP>:8000/api/v1/health` 를 열어 `"status": "ok"` 와 각 `ready: true` 를 확인한다.
-4. 앱 서버 주소에 `http://<노트북 IP>:8000` 을 넣는다.
+3. Windows 앱 PC 브라우저에서 `http://<Mac IP>:8000/api/v1/health` 를 열어 `"status": "ok"` 와 각 `ready: true` 를 확인한다.
+4. 앱 서버 주소에 `http://<Mac IP>:8000` 을 넣는다.
+
+Mac IP 는 `serve.py` 가 "앱 PC" 줄에 보여 준다. 직접 볼 때는 `ipconfig getifaddr en0`.
+와이파이를 바꾸면 IP 가 바뀌니 시연장에 도착해서 다시 확인하고 앱에 넣는다.
+
+### Mac 서버 주의
+
+- **잠자기 방지:** 잠자기에 들어가면 서버가 응답하지 않는다. 전원을 연결하고 `caffeinate -dims uv run python scripts/serve.py` 처럼 띄우면 서버가 도는 동안 잠들지 않는다 (자동 배포를 쓰면 `caffeinate -dims uv run python scripts/deploy_watch.py`). caffeinate 를 써도 **덮개를 닫으면 잠드니** 열어 둔다.
+- 저전력 모드를 끈다. OCR 이 느려진다.
+- 앱을 같은 Mac 에서 돌리지 않는다 (Flutter 앱의 캡처·오버레이는 Windows 전용).
 
 ## 6. 시연 전 점검
 
 ```bash
-uv run python scripts/demo_check.py --url http://<노트북 IP>:8000
+uv run python scripts/demo_check.py --url http://<Mac IP>:8000
 ```
 
 8개 항목이 모두 ✅ 인지 확인한다. mock 엔진이 섞여 있으면 ⚠️ 가 뜬다. 수동 확인 항목과 리허설 순서는
@@ -140,7 +149,7 @@ uv run python scripts/demo_check.py --url http://<노트북 IP>:8000
 | 음성 인식 (Whisper) | 아니오 (모델을 미리 받았다면) |
 | 번역 (DeepL·OpenAI) | **예** — 클라우드 API |
 
-- 시연장 와이파이가 불안하면 **휴대폰 핫스팟**에 노트북(과 앱 PC)을 연결한다.
+- 시연장 와이파이가 불안하면 **휴대폰 핫스팟**에 Mac 과 앱 PC 를 함께 연결한다.
 - 번역기 키는 서버 시작 때 한 번 확인한다. 이때 인터넷이 없으면 로그만 남기고 서버는 뜨며, 인터넷이 붙은 뒤의 요청은 정상 번역된다.
 - 같은 문장은 번역 캐시에서 바로 나오므로, 리허설 때 시연 화면을 한 번 돌려 두면 본 시연의 번역 지연이 줄어든다
   (서버를 다시 켜면 캐시가 비워진다).

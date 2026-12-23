@@ -1,10 +1,10 @@
 # 모니터링 (Prometheus + Grafana)
 
 서버의 지연, 처리량, 캐시 적중률, 오류를 대시보드로 봅니다 (#79).
-시연 리허설이나 Windows 노트북 측정(`docs/windows-measurement.md`) 때 켜 두면 NFR-01(3초, OCR 1초)을 바로 확인할 수 있습니다.
+시연 리허설이나 실제 스크린샷 측정(#7) 때 켜 두면 NFR-01(3초, OCR 1초)을 바로 확인할 수 있습니다.
 
 ```txt
-서버 (노트북에서 직접 실행, :8000)          Docker
+서버 (Mac 에서 직접 실행, :8000)          Docker
   /metrics  ◀── 5초마다 수집 ──  Prometheus (127.0.0.1:9090)
                                     ▲
                                  Grafana (127.0.0.1:3000) "알비노 서버" 대시보드
@@ -93,7 +93,7 @@ Docker 안의 Prometheus 는 루프백이 아니라 Docker 네트워크 주소�
 | 이미지 | `prom/prometheus:v3.5.0`, `grafana/grafana:12.1.0` |
 | 확인 | Mock 서버에 화면 번역 20회 → Prometheus 수집 `up`, 대시보드 20개 패널 쿼리 모두 오류 없음 |
 
-Windows 노트북에서는 아직 확인하지 않았습니다. Windows Docker Desktop 도 `host.docker.internal` 을 지원하므로 같은 명령으로 동작할 것으로 봅니다.
+시연 서버도 같은 Mac 이라 이 확인으로 충분합니다 (#81). Windows Docker Desktop 도 `host.docker.internal` 을 지원하므로 서버를 옮겨도 같은 명령으로 동작할 것으로 봅니다 (미확인).
 
 ## 문제 해결
 
