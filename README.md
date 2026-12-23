@@ -224,7 +224,7 @@ app/
   api/pages.py, pages/  자막 화면 /overlay/{sessionId}, 낭독 페이지 /read/{token}
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
-scripts/         시연 서버 실행(serve)·자동 배포(deploy_watch)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+scripts/         시연 서버 실행(serve)·자동 배포(deploy_watch)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, 시연 노트북 OCR 점검(ocr_load_check), OpenAPI 생성, 검증
 monitoring/      Prometheus·Grafana (Docker Compose, 대시보드)
 pages/           GitHub Pages 용 Swagger 문서 페이지 (#102)
 docs/            동작 원리(architecture), PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)

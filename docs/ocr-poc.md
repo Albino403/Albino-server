@@ -192,12 +192,49 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 신뢰도 기준값: 측정 전 (현재 `OCR_MIN_CONFIDENCE=0.5`)
 
+## 글자 줄 수별 OCR 시간 (#106)
+
+측정일 2026-12-24 · Apple M3 Pro 12코어, **배터리** · PP-OCRv6_small · `OCR_MAX_SIDE=640` · 1920×1080 합성 화면 · 3회 중앙값
+
+**OCR 시간은 화면 크기보다 글자 줄 수에 비례한다** (이 Mac 에서 줄당 약 0.1초).
+게임 메뉴·대화창(몇 줄)은 빠르지만, 글자가 많은 창은 몇 배 느리다. 실제 PC 끼리 테스트(친구 Windows 앱 → 이 Mac 서버)에서도
+50~61줄 창이 OCR 5.6~5.9초로 5초 제한을 넘어 504 가 났다 (#106). 아래 합성 화면 값(60줄 6.2초)과 맞는다.
+
+`scripts/ocr_load_check.py` 가 줄 수별 화면을 메모리에서 그려 서버 설정 그대로 재고, 3초 목표(NFR-01) 안에 드는지 판정한다.
+판정 기준: ✅ OCR 2초 이하(번역·네트워크 몫 1초를 남김) · ⚠️ 서버 제한과 앱 한도(12초 - 번역 1.5초) 안, 느리지만 뜸 · ❌ 시간 초과.
+
+| 조건 | 글자 줄 | OCR | 인식 줄 | 정확도 | 판정 (제한 5초) |
+| --- | --- | --- | --- | --- | --- |
+| 방향 판별 켬 (기본) | 5 | 0.62초 | 5 | 100% | ✅ |
+| 방향 판별 켬 (기본) | 20 | 2.18초 | 20 | 95% | ⚠️ |
+| 방향 판별 켬 (기본) | 40 | 4.44초 | 40 | 100% | ⚠️ |
+| 방향 판별 켬 (기본) | 60 | 6.18초 | 59 | 97% | ❌ |
+| 방향 판별 끔 | 5 | 0.61초 | 5 | 100% | ✅ |
+| 방향 판별 끔 | 20 | 2.06초 | 20 | 95% | ⚠️ |
+| 방향 판별 끔 | 40 | 4.02초 | 40 | 100% | ⚠️ |
+| 방향 판별 끔 | 60 | 5.52초 | 59 | 97% | ❌ |
+
+- 이 Mac 은 약 **17줄까지 3초 목표 안**, 약 47줄까지 5초 제한 안이다.
+- 줄 방향 판별(`OCR_TEXTLINE_ORIENTATION`)을 끄면 약 10% 빨라진다. 이 화면들(똑바른 글자)에서는 정확도 차이가 없다.
+  끄면 뒤집힌 글자를 못 읽으므로(OCR-08) 기본값은 그대로 둔다.
+- 배터리로 쟀다. 전원을 연결하면 더 빠를 수 있다.
+- **시연 노트북이 바뀌면 그 노트북에서 이 스크립트를 먼저 돌린다.** x86(Windows·학교 서버)은 같은 이미지에서 이 Mac 보다 약 4.6배 느렸다
+  (위 "x86 CPU 와 oneDNN"). 그대로면 20줄 화면도 5초를 넘을 수 있다.
+
+```bash
+uv run --group ocr python scripts/ocr_load_check.py                        # 기본 (5·20·40·60줄, 1920x1080)
+uv run --group ocr python scripts/ocr_load_check.py --compare-orientation  # 방향 판별 끔과 비교
+uv run --group ocr python scripts/ocr_load_check.py --mkldnn both          # x86: oneDNN 끔·켬 (#71)
+uv run --group ocr python scripts/ocr_load_check.py --size 2560x1600 --lines 10,30
+```
+
 ## 한계 / 다음 할 일
 
 - 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
 - 시연 서버가 Mac 이라 Windows PC 측정은 하지 않는다 (#81). 서버를 Windows 로 옮기면 [`windows-measurement.md`](windows-measurement.md).
 - 1440p·4K 에서 640 고정은 작은 글자를 놓친다 (위 "고해상도 캡처"). `OCR_MIN_SCALE` 기본값을 팀에서 정한다 (#65).
 - 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
+- 글자가 많은 화면(40줄 이상)은 3초 목표를 못 지킨다 (위 "글자 줄 수별 OCR 시간"). 개선은 #106.
 
 ## 재현
 
@@ -209,4 +246,5 @@ uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes ful
 uv run --group ocr python scripts/ocr_rotation_benchmark.py  # 기울어진·뒤집힌 글자 (약 1분)
 uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --mkldnn both  # oneDNN 끔·켬 (x86)
+uv run --group ocr python scripts/ocr_load_check.py  # 글자 줄 수별 시간·3초 판정 (시연 노트북 점검)
 ```
