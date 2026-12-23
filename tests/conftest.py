@@ -5,6 +5,8 @@ import os
 # 꺼진 상태(기본값)는 tests/test_optional_features.py 에서 따로 검사한다.
 os.environ.setdefault("ENABLE_AUDIO_STREAM", "true")
 os.environ.setdefault("ENABLE_READ_PAGE", "true")
+# 로컬 .env 에 APP_TOKEN 이 있어도 기존 테스트는 토큰 없이 돈다 (#91). 토큰 검사는 test_app_token.py
+os.environ["APP_TOKEN"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

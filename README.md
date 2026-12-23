@@ -147,6 +147,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | --- | --- | --- |
 | 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
 | 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
+| 401 | `UNAUTHORIZED` | 서버에 `APP_TOKEN` 이 설정돼 있는데 `X-App-Token` 헤더가 없거나 틀림 (OCR·번역·화면 번역·세션, WS 는 1008 로 닫힘) |
 | 403 | `FORBIDDEN` | 다른 PC 에서 자막 주소 접근 (`OVERLAY_ALLOW_REMOTE=false`) |
 | 404 | `NOT_FOUND` | 낭독 주소의 세션이 없음 (방송 전, 서버 재시작으로 주소 바뀜), 꺼진 선택 기능(낭독 페이지·음성 자막) 사용 |
 | 413 | `PAYLOAD_TOO_LARGE` | 이미지 5MB 초과, 번역 문장 50개 또는 1,000자 초과 |
