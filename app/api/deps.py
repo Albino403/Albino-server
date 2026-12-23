@@ -77,7 +77,8 @@ def check_app_token(conn: HTTPConnection, settings: Settings) -> None:
 
 
 # Swagger(/docs) 의 Authorize 버튼에 토큰 입력칸을 보이기 위한 선언 (#100).
-# auto_error=False: 헤더가 없어도 여기서 막지 않는다. 검사는 check_app_token 이 한다 (APP_TOKEN 이 비면 통과)
+# auto_error=False: 헤더가 없어도 여기서 막지 않는다.
+# 검사는 check_app_token 이 한다 (APP_TOKEN 이 비면 통과)
 app_token_scheme = APIKeyHeader(
     name="X-App-Token",
     scheme_name="AppToken",

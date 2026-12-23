@@ -10,7 +10,8 @@
         "tags": [
           "health"
         ],
-        "summary": "Health",
+        "summary": "서버 상태 확인",
+        "description": "OCR 엔진·번역기가 준비됐는지 알려 준다. 토큰·요청 제한 없이 부를 수 있다.\n\n- `status`: 둘 다 준비 `ok`, 하나만 `degraded`, 둘 다 안 됨 `down`\n- `mockMode`: true 면 실제 엔진 대신 고정된 가짜 결과를 돌려준다 (앱 연동 테스트용)\n- `stt` 는 선택 기능(음성 자막)이라 `status` 계산에 넣지 않는다",
         "operationId": "health_api_v1_health_get",
         "responses": {
           "200": {
@@ -31,7 +32,8 @@
         "tags": [
           "ocr"
         ],
-        "summary": "Ocr",
+        "summary": "화면 캡처에서 글자와 위치 인식",
+        "description": "캡처 이미지(PNG·JPEG)에서 글자 줄과 위치(bbox)를 찾는다. 번역은 하지 않는다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**. 서버가 줄여서 인식해도 원래 크기로 되돌린다.\n- `sessionId` 를 보내면 직전 프레임과 같은 이미지일 때\n  `skipped: true`, `blocks: []` 로 OCR 을 생략한다.\n- 글자 줄마다 `changed` 는 직전 프레임에 없던 문장이면 true.\n- `minConfidence` 보다 확신도가 낮은 줄은 뺀다 (안 보내면 서버 기본값 0.5).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
         "operationId": "ocr_api_v1_ocr_post",
         "requestBody": {
           "content": {
@@ -157,7 +159,8 @@
         "tags": [
           "translations"
         ],
-        "summary": "Translations",
+        "summary": "문장 묶음 번역",
+        "description": "문장 여러 개를 한 번에 번역한다. 결과 `items` 는 요청과 같은 순서·같은 `id`.\n\n- `sourceLanguage: auto` 면 문장마다 언어를 판별한다.\n  지원 언어가 아니면 `error: UNSUPPORTED_LANGUAGE`, 이미 목표 언어인 문장은 그대로 둔다.\n- `mode`: `general`(기본), `game`(게임 대사·UI), `education`\n- `context`: 바로 앞 문장들 (번역 품질 참고용, 번역하지 않는다). `glossary`: 꼭 지킬 용어\n- 같은 문장은 캐시에서 바로 돌려준다 (`cached: true`).\n- 문장 하나만 실패하면 그 항목만 `translatedText: null`, `error` 에 오류 코드.\n  앱은 원문을 그대로 둔다.",
         "operationId": "translations_api_v1_translations_post",
         "requestBody": {
           "content": {
@@ -273,7 +276,8 @@
         "tags": [
           "screen-translations"
         ],
-        "summary": "Screen Translations",
+        "summary": "화면 번역 (OCR + 번역 한 번에)",
+        "description": "캡처 이미지에서 글자를 인식하고 바로 번역해, 원래 위치(bbox)와 함께 돌려준다.\n\n앱의 기본 흐름이다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**.\n  앱은 이 위치에 `translatedText` 를 덮어 그린다.\n- `sessionId` 를 보내면 같은 화면은 `skipped: true` 로 건너뛰고,\n  줄마다 `changed` 로 새 문장을 알려 준다.\n- 문장 하나만 번역에 실패하면 그 줄만 `translatedText: null`, `error` 에 코드 (앱은 원문 유지).\n- 계속 보내는 실시간 번역은 WebSocket `/api/v1/stream` 을 쓴다 (맨 위 설명 참고).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
         "operationId": "screen_translations_api_v1_screen_translations_post",
         "requestBody": {
           "content": {
@@ -399,7 +403,8 @@
         "tags": [
           "sessions"
         ],
-        "summary": "Delete Session",
+        "summary": "세션 끝내기",
+        "description": "번역을 멈출 때 부른다. 직전 프레임 기록·문장 목록과 방송 자막을 지운다.\n\n없는 세션이어도 204.\n부르지 않아도 10분(SESSION_TTL_SECONDS) 동안 요청이 없으면 서버가 알아서 지운다.",
         "operationId": "delete_session_api_v1_sessions__session_id__delete",
         "security": [
           {
@@ -469,7 +474,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Subtitle Stream",
+        "summary": "방송 자막 실시간 받기 (SSE)",
         "description": "세션의 새 자막(화면 번역의 새 문장, 음성 자막의 확정 문장)을 실시간으로 보낸다.",
         "operationId": "subtitle_stream_api_v1_subtitles__session_id__events_get",
         "parameters": [
@@ -539,7 +544,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Url",
+        "summary": "낭독 페이지 주소 받기 (선택 기능)",
         "description": "시청자용 낭독 페이지 주소 (#52). 스트리머 앱이 받아 방송 공지·채팅에 알린다.\n\n시청자에게 sessionId 를 주지 않도록 읽기 전용 토큰으로 된 주소를 돌려준다.",
         "operationId": "read_url_api_v1_subtitles__session_id__read_url_get",
         "parameters": [
@@ -623,7 +628,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Events",
+        "summary": "낭독 페이지 자막 받기 (선택 기능, SSE)",
         "description": "낭독 페이지가 받는 번역문. 지난 자막은 목록용, 새 자막은 자동 낭독용.",
         "operationId": "read_events_api_v1_read__token__events_get",
         "parameters": [
@@ -693,7 +698,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Overlay Page",
+        "summary": "OBS 자막 화면 (HTML)",
         "description": "투명 배경 자막 페이지. 옵션은 쿼리로: size, color, pos, duration, lines, original, bg.\n\n세션 ID 는 페이지 스크립트가 주소에서 읽는다 (HTML 에 끼워 넣지 않는다).",
         "operationId": "overlay_page_overlay__session_id__get",
         "parameters": [
@@ -767,7 +772,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Page",
+        "summary": "시청자 낭독 페이지 (선택 기능, HTML)",
         "description": "시청자용 낭독 페이지. 새 번역문을 화면낭독기가 읽고, 버튼으로 브라우저 TTS 를 켤 수 있다.\n\n방송 전·재시작 뒤처럼 세션이 없어도 페이지는 열리고, 페이지가 상태를 알려 주며 다시 연결한다.\n토큰은 페이지 스크립트가 주소에서 읽는다.",
         "operationId": "read_page_read__token__get",
         "parameters": [

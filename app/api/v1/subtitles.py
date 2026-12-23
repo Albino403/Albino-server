@@ -19,6 +19,7 @@ router = APIRouter(tags=["subtitles"], dependencies=[Depends(require_overlay_acc
 
 @router.get(
     "/subtitles/{session_id}/events",
+    summary="방송 자막 실시간 받기 (SSE)",
     response_class=StreamingResponse,
     responses={
         200: {
@@ -47,6 +48,7 @@ async def subtitle_stream(
 
 @router.get(
     "/subtitles/{session_id}/read-url",
+    summary="낭독 페이지 주소 받기 (선택 기능)",
     responses=error_responses(400, 403, 404, 429),
     dependencies=[Depends(require_read_page)],
 )

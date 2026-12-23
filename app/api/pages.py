@@ -37,6 +37,7 @@ def _render(name: str, api_prefix: str) -> HTMLResponse:
 
 @router.get(
     "/overlay/{session_id}",
+    summary="OBS 자막 화면 (HTML)",
     response_class=HTMLResponse,
     responses=error_responses(400, 403, 429),
     dependencies=[Depends(require_overlay_access), Depends(enforce_rate_limit)],
@@ -54,6 +55,7 @@ async def overlay_page(
 
 @router.get(
     "/read/{token}",
+    summary="시청자 낭독 페이지 (선택 기능, HTML)",
     response_class=HTMLResponse,
     responses=error_responses(400, 404),
     dependencies=[Depends(require_read_page)],
