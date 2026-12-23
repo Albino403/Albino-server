@@ -1,6 +1,6 @@
 from typing import Literal
 
-from app.schemas.common import CamelModel
+from app.schemas.common import CamelModel, examples
 
 
 class OcrStatus(CamelModel):
@@ -19,6 +19,17 @@ class SttStatus(CamelModel):
 
 
 class HealthResponse(CamelModel):
+    model_config = examples(
+        {
+            "status": "ok",
+            "version": "0.1.0",
+            "mockMode": False,
+            "ocr": {"ready": True, "engine": "paddleocr"},
+            "translator": {"ready": True, "provider": "deepl"},
+            "stt": {"ready": False, "engine": "disabled"},
+        }
+    )
+
     status: Literal["ok", "degraded", "down"]
     version: str
     mock_mode: bool

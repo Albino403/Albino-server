@@ -1084,7 +1084,26 @@
           "translator",
           "stt"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "examples": [
+          {
+            "mockMode": false,
+            "ocr": {
+              "engine": "paddleocr",
+              "ready": true
+            },
+            "status": "ok",
+            "stt": {
+              "engine": "disabled",
+              "ready": false
+            },
+            "translator": {
+              "provider": "deepl",
+              "ready": true
+            },
+            "version": "0.1.0"
+          }
+        ]
       },
       "OcrBlock": {
         "properties": {
@@ -1198,7 +1217,53 @@
           "blocks",
           "timings"
         ],
-        "title": "OcrResponse"
+        "title": "OcrResponse",
+        "examples": [
+          {
+            "blocks": [
+              {
+                "angle": 0.0,
+                "bbox": {
+                  "height": 38,
+                  "width": 356,
+                  "x": 412,
+                  "y": 588
+                },
+                "changed": true,
+                "confidence": 0.97,
+                "id": "b1",
+                "language": "en",
+                "polygon": [
+                  [
+                    412,
+                    588
+                  ],
+                  [
+                    768,
+                    588
+                  ],
+                  [
+                    768,
+                    626
+                  ],
+                  [
+                    412,
+                    626
+                  ]
+                ],
+                "text": "Welcome, adventurer!"
+              }
+            ],
+            "frameId": "f-001",
+            "imageHeight": 720,
+            "imageWidth": 1280,
+            "skipped": false,
+            "timings": {
+              "decodeMs": 8,
+              "ocrMs": 210
+            }
+          }
+        ]
       },
       "OcrStatus": {
         "properties": {
@@ -1430,7 +1495,57 @@
           "blocks",
           "timings"
         ],
-        "title": "ScreenTranslationResponse"
+        "title": "ScreenTranslationResponse",
+        "examples": [
+          {
+            "blocks": [
+              {
+                "angle": 0.0,
+                "bbox": {
+                  "height": 38,
+                  "width": 356,
+                  "x": 412,
+                  "y": 588
+                },
+                "cached": false,
+                "changed": true,
+                "confidence": 0.97,
+                "id": "b1",
+                "language": "en",
+                "polygon": [
+                  [
+                    412,
+                    588
+                  ],
+                  [
+                    768,
+                    588
+                  ],
+                  [
+                    768,
+                    626
+                  ],
+                  [
+                    412,
+                    626
+                  ]
+                ],
+                "text": "Welcome, adventurer!",
+                "translatedText": "환영합니다, 모험가님!"
+              }
+            ],
+            "frameId": "f-001",
+            "imageHeight": 720,
+            "imageWidth": 1280,
+            "skipped": false,
+            "timings": {
+              "decodeMs": 8,
+              "ocrMs": 210,
+              "totalMs": 620,
+              "translateMs": 400
+            }
+          }
+        ]
       },
       "SttStatus": {
         "properties": {
@@ -1577,7 +1692,33 @@
           "targetLanguage",
           "items"
         ],
-        "title": "TranslationRequest"
+        "title": "TranslationRequest",
+        "examples": [
+          {
+            "context": [],
+            "glossary": [
+              {
+                "source": "Captain",
+                "target": "대장"
+              }
+            ],
+            "items": [
+              {
+                "id": "1",
+                "text": "Welcome, adventurer!"
+              },
+              {
+                "id": "2",
+                "text": "Continue"
+              }
+            ],
+            "mode": "game",
+            "requestId": "r-001",
+            "sessionId": "3f1c2a9e-7b4d-4e21-9c55-0a8f6d2b1e73",
+            "sourceLanguage": "en",
+            "targetLanguage": "ko"
+          }
+        ]
       },
       "TranslationResponse": {
         "properties": {
@@ -1607,7 +1748,28 @@
           "items",
           "timings"
         ],
-        "title": "TranslationResponse"
+        "title": "TranslationResponse",
+        "examples": [
+          {
+            "items": [
+              {
+                "cached": false,
+                "id": "1",
+                "translatedText": "환영합니다, 모험가님!"
+              },
+              {
+                "cached": true,
+                "id": "2",
+                "translatedText": "계속"
+              }
+            ],
+            "provider": "deepl",
+            "requestId": "r-001",
+            "timings": {
+              "translateMs": 400
+            }
+          }
+        ]
       },
       "TranslationTimings": {
         "properties": {
