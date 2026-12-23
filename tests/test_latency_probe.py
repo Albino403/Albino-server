@@ -88,3 +88,10 @@ def test_over_budget():
         probe.Sample(encode=100, roundtrip=3500),
     ]
     assert probe.over_budget(samples) == "2프레임, 3초 초과 1회, 최대 3600 ms"
+
+
+def test_auth_headers_from_env(monkeypatch):
+    monkeypatch.delenv("APP_TOKEN", raising=False)
+    assert probe.auth_headers() == {}
+    monkeypatch.setenv("APP_TOKEN", "t1")
+    assert probe.auth_headers() == {"X-App-Token": "t1"}

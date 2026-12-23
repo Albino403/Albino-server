@@ -7,6 +7,8 @@ OCR 처리 시간은 이 Mac 에서 잰 값(1280×720 → 0.29초, [`ocr-poc.md`
 OCR·음성 인식은 인터넷 없이 돈다.
 선택 사항인 모니터링(Prometheus·Grafana)만 Docker Compose 로 띄운다 ([`monitoring.md`](monitoring.md), #79).
 
+> 학교 서버(Ubuntu)에 늘 켜 두는 배포는 [`deploy-server.md`](deploy-server.md) (#92).
+
 완료 기준: 이 문서 절차만으로 서버를 띄우고, 앱 PC 에서 `/health` 가 `"status": "ok"` 로 응답한다.
 
 ## 한눈에 보기
