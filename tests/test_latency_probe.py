@@ -58,3 +58,10 @@ def test_summarize_and_table():
 def test_percentile():
     assert probe.percentile([5, 1, 3], 50) == 3
     assert probe.percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 90) == 9
+
+
+def test_auth_headers_from_env(monkeypatch):
+    monkeypatch.delenv("APP_TOKEN", raising=False)
+    assert probe.auth_headers() == {}
+    monkeypatch.setenv("APP_TOKEN", "t1")
+    assert probe.auth_headers() == {"X-App-Token": "t1"}

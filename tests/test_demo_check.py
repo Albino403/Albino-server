@@ -39,3 +39,10 @@ def test_iou():
     a = {"x": 0, "y": 0, "width": 10, "height": 10}
     assert demo.iou(a, a) == 1.0
     assert demo.iou(a, {"x": 20, "y": 20, "width": 5, "height": 5}) == 0.0
+
+
+def test_auth_headers_from_env(monkeypatch):
+    monkeypatch.delenv("APP_TOKEN", raising=False)
+    assert demo.auth_headers() == {}
+    monkeypatch.setenv("APP_TOKEN", "t1")
+    assert demo.auth_headers() == {"X-App-Token": "t1"}
