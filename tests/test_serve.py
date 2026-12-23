@@ -121,3 +121,30 @@ def test_overlay_hint_is_local_only_by_default():
 def test_overlay_hint_shows_lan_address_when_allowed():
     hint = serve.overlay_hint(8000, "192.168.0.5", allow_remote=True)
     assert "http://192.168.0.5:8000/overlay/<세션ID>" in hint
+
+
+def _run_and_capture(monkeypatch, argv):
+    import uvicorn
+
+    calls = {}
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: calls.update(kw))
+    monkeypatch.setenv("MOCK_MODE", "true")
+    monkeypatch.setenv("OCR_ENGINE", "mock")
+    monkeypatch.setenv("STT_ENGINE", "mock")
+    monkeypatch.setenv("TRANSLATOR_PROVIDER", "mock")
+    assert serve.main(argv) == 0
+    return calls
+
+
+def test_proxy_ips_default_trusts_only_localhost(monkeypatch):
+    monkeypatch.delenv("FORWARDED_ALLOW_IPS", raising=False)
+    calls = _run_and_capture(monkeypatch, [])
+    assert calls["proxy_headers"] is True
+    assert calls["forwarded_allow_ips"] == "127.0.0.1"
+
+
+def test_proxy_ips_from_env_and_flag(monkeypatch):
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.0.0.1")
+    assert _run_and_capture(monkeypatch, [])["forwarded_allow_ips"] == "10.0.0.1"
+    calls = _run_and_capture(monkeypatch, ["--forwarded-allow-ips", "10.0.0.2,10.0.0.3"])
+    assert calls["forwarded_allow_ips"] == "10.0.0.2,10.0.0.3"
