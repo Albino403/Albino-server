@@ -17,6 +17,7 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 번역 종료 | 번역을 멈추면 WS `/stream` 에 `stop` 을 보내거나 `DELETE /sessions/{sessionId}` 를 부른다. 서버가 방송 자막을 지운다 (#61) | ☐ |
 | 자막 웹 주소 (확장 제안) | 앱 실행 시 무작위 `sessionId`(UUID) 하나를 만들어 `/stream`(또는 `/screen-translations`)에 보내고, `http://localhost:8000/overlay/<sessionId>` 를 사용자에게 보여 준다 ([overlay.md](overlay.md)). 항상 켜져 있다 | ☐ |
 | 선택 기능 (이번 범위 밖) | 음성 자막 WS `/audio-stream`, 낭독 주소 `GET /api/v1/subtitles/{sessionId}/read-url` 은 **서버 기본값에서 꺼져 있다** (#66). 꺼져 있으면 `/audio-stream` 은 `NOT_FOUND` 오류 메시지 후 1008 로 닫히고, 낭독 주소는 404 `NOT_FOUND`. `/health` 의 `stt.engine` 은 `disabled`. **앱에서 호출하지 않는다.** 쓰려면 서버 `.env` 에 `ENABLE_AUDIO_STREAM=true` / `ENABLE_READ_PAGE=true` ([stt-poc.md](stt-poc.md), [read-page.md](read-page.md)) | ☐ |
+| 사용자 용어집 (#104) | `/screen-translations` 의 `glossary` 에 JSON 문자열 `[{"source": "Captain", "target": "대장"}]` 을 보낸다. 최대 200개, 단어마다 1~100자, source 는 대소문자를 구분한다. 형식이 틀리면 400 `INVALID_REQUEST`, 개수·길이 초과면 413 `PAYLOAD_TOO_LARGE`. 보내지 않으면 전과 같다. WS `/stream` 은 받지 않는다 | ☐ |
 | 오류 형식 | `{"error": {"code", "message"}}`. 코드 표는 [README](../README.md#오류) | ☐ |
 | 번역 실패·시간 초과 | 화면 번역(`/screen-translations`, WS `/stream`)은 번역기가 느리거나 장애여도 **200**. 번역 못 한 block 만 `translatedText: null` + `error`(`TIMEOUT` / `PROVIDER_UNAVAILABLE`) → 그 문장은 원문 유지. 번역은 최대 1.5초 (#64) | ☐ |
 | 요청 제한 | IP 당 분당 120회, 넘으면 429 + `Retry-After`(초) | ☐ |

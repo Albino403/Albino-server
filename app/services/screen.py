@@ -41,6 +41,7 @@ async def translate_screen(
     target_language: str,
     mode: str,
     min_confidence: float | None,
+    glossary: dict[str, str] | None = None,
 ) -> ScreenTranslationResponse:
     """data 는 형식·크기 검사를 마친 이미지 바이트. 언어 검사도 호출하는 쪽에서 한다."""
     start = time.perf_counter()
@@ -68,6 +69,7 @@ async def translate_screen(
             policy,
             frame.previous_texts,
             memory,
+            glossary,
             keep_original_on_failure=True,
         )
     else:
@@ -81,6 +83,7 @@ async def translate_screen(
             policy,
             frame.previous_texts,
             memory,
+            glossary,
             keep_original_on_failure=True,
         )
     if session_id and svc.subtitles is not None:

@@ -161,7 +161,7 @@ DB 는 쓰지 않는다. 아래는 모두 서버 메모리에 있고 재시작�
 | 문맥 | 직전 프레임에서 사라진 문장(앞 대사)을 함께 보내 참고 | TRN-04 |
 | 분야별 말투 | `mode`: `general` · `game` · `education` | TRN-06 |
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역 유지 | TRN-07 |
-| 사용자 용어집 | `/translations` 의 `glossary` 우선 적용 | TRN-08 |
+| 사용자 용어집 | `/translations`, `/screen-translations` 의 `glossary` 우선 적용 | TRN-08 |
 | 언어 자동 감지 | 문자 체계로 문장마다 언어 판별. `sourceLanguage=auto` 면 영어만 번역하고 한국어 등은 그대로 | OCR-06 |
 | 기울어진·뒤집힌 글자 | 기운 상자(`polygon`)와 각도(`angle`)도 반환 | OCR-08 |
 

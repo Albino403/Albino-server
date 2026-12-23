@@ -57,7 +57,7 @@ sequenceDiagram
 | 실시간 스트림 (WebSocket) | 프레임을 연속으로 보내고 결과를 바로 받기, 밀리면 최신 프레임만 처리 | ✅ [#11](https://github.com/Albino403/Albino-server/issues/11) |
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
-| 사용자 용어집 | `/translations` 의 `glossary` 로 지정한 단어 번역을 우선 적용 (DeepL 은 용어집 기능, OpenAI 는 프롬프트) | ✅ [#16](https://github.com/Albino403/Albino-server/issues/16) |
+| 사용자 용어집 | `/translations`, `/screen-translations` 의 `glossary` 로 지정한 단어 번역을 우선 적용 (DeepL 은 용어집 기능, OpenAI 는 프롬프트) | ✅ [#16](https://github.com/Albino403/Albino-server/issues/16) |
 | 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
 | 기울어진·뒤집힌 글자 | 간판처럼 기운 글자, 세로·거꾸로 된 글자도 인식하고 기운 상자(`polygon`)와 각도(`angle`)를 반환 | ✅ [#17](https://github.com/Albino403/Albino-server/issues/17) |
 | 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지, 기본 꺼짐 (`ENABLE_AUDIO_STREAM=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)) | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |

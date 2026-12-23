@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints
+from fastapi.exceptions import RequestValidationError
+from pydantic import Field, StringConstraints, TypeAdapter, ValidationError
 
 from app.schemas.common import CamelModel, examples
 
@@ -23,6 +24,28 @@ class GlossaryEntry(CamelModel):
 
     source: GlossaryText
     target: GlossaryText
+
+
+Glossary = Annotated[list[GlossaryEntry], Field(max_length=200)]
+_glossary_adapter = TypeAdapter(Glossary)
+
+
+def parse_glossary(raw: str | None) -> dict[str, str]:
+    """multipart 폼의 glossary(JSON 문자열)를 읽는다 (TRN-08).
+
+    잘못된 값은 JSON 본문과 똑같이 400 INVALID_REQUEST / 413 PAYLOAD_TOO_LARGE 가 된다.
+    같은 source 가 여러 번 나오면 마지막 것을 쓴다.
+    """
+    if raw is None:
+        return {}
+    try:
+        entries = _glossary_adapter.validate_json(raw)
+    except ValidationError as exc:
+        errors = exc.errors(include_input=False, include_url=False)
+        raise RequestValidationError(
+            [{**e, "loc": ("body", "glossary", *e["loc"])} for e in errors]
+        ) from exc
+    return {entry.source: entry.target for entry in entries}
 
 
 class TranslationRequest(CamelModel):
@@ -50,7 +73,7 @@ class TranslationRequest(CamelModel):
     items: list[TranslationItemIn] = Field(min_length=1, max_length=50)
     context: list[str] = Field(default_factory=list)
     # 같은 source 가 여러 번 오면 마지막 항목을 쓴다
-    glossary: list[GlossaryEntry] = Field(default_factory=list, max_length=200)
+    glossary: Glossary = Field(default_factory=list)
 
 
 class TranslationItemOut(CamelModel):
