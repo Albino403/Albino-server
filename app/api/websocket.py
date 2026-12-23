@@ -5,7 +5,8 @@ from typing import Protocol
 from fastapi import WebSocket
 from starlette.websockets import WebSocketState
 
-from app.api.deps import client_key
+from app.api.deps import check_app_token, client_key
+from app.core.config import get_settings
 from app.core.errors import AppError
 
 
@@ -18,11 +19,12 @@ class Handler(Protocol):
 async def serve_websocket(ws: WebSocket, handler: Handler) -> None:
     """연결을 받고, 요청 제한을 연결 단위로 센 뒤 handler 를 돌리고 닫는다 (ERR-04).
 
-    제한에 걸리면 오류 메시지를 보내고 1008(정책 위반)로 닫는다.
+    제한에 걸리거나 접속 토큰(#91)이 틀리면 오류 메시지를 보내고 1008(정책 위반)로 닫는다.
     """
     await ws.accept()
     try:
         ws.app.state.rate_limiter.check(client_key(ws))
+        check_app_token(ws, get_settings())  # 접속 토큰 (#91)
     except AppError as exc:
         await handler.send_error(exc)
         await ws.close(code=1008)

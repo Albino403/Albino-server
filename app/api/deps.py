@@ -1,3 +1,4 @@
+import hmac
 import ipaddress
 from typing import Annotated
 
@@ -57,6 +58,26 @@ def enforce_rate_limit(request: Request) -> None:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+APP_TOKEN_HEADER = "x-app-token"
+
+
+def check_app_token(conn: HTTPConnection, settings: Settings) -> None:
+    """APP_TOKEN 이 설정돼 있으면 X-App-Token 헤더가 같아야 한다 (#91). HTTP·WS 공용.
+
+    비교는 시간 차이가 없는 hmac.compare_digest. 토큰 값은 오류 메시지에 넣지 않는다.
+    """
+    expected = settings.app_token.get_secret_value()
+    if not expected:
+        return
+    given = conn.headers.get(APP_TOKEN_HEADER, "")
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        raise AppError(401, "UNAUTHORIZED", "missing or invalid X-App-Token header")
+
+
+def require_app_token(request: Request, settings: SettingsDep) -> None:
+    """라우터 dependencies 에 붙여 쓴다. 요청 제한 뒤에 둬서 토큰 추측도 횟수 제한을 받게 한다."""
+    check_app_token(request, settings)
 
 
 def is_local(host: str | None) -> bool:
