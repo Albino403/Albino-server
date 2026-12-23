@@ -63,6 +63,7 @@ sequenceDiagram
 | 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지, 기본 꺼짐 (`ENABLE_AUDIO_STREAM=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)) | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
 | 시청자용 낭독 페이지 (선택 기능) | 이번 범위 밖(외부 공개는 추후 검토)이라 코드만 유지, 기본 꺼짐 (`ENABLE_READ_PAGE=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)). 시각장애인 시청자가 `/read/<token>` 을 열면 번역문을 화면낭독기가 자동으로 읽고, 버튼으로 브라우저 TTS 도 (다른 기기에서 열림, 읽기 전용 토큰) | ✅ [#52](https://github.com/Albino403/Albino-server/issues/52) ([docs/read-page.md](docs/read-page.md)) |
 | 방송 자막 주소 (확장) | `/overlay/<sessionId>` 를 OBS 브라우저 소스로 올리면 화면 새 문장·음성 자막 번역이 실시간으로 뜸 (기본은 이 PC 에서만) | ✅ [#51](https://github.com/Albino403/Albino-server/issues/51) ([docs/overlay.md](docs/overlay.md)) |
+| 방송 직접 송출 (앱) | 앱이 유튜브·치지직으로 RTMP 송출하고 송출 영상에 번역 자막을 합성. 서버는 지금 API 그대로 쓰고, 스트림 키는 서버로 보내지 않음 | 📋 [Albino-client#43~#48](https://github.com/Albino403/Albino-client/issues/47), 송출 중 지연 측정 [#86](https://github.com/Albino403/Albino-server/issues/86) |
 | 모니터링 | `/metrics`(Prometheus) + Grafana 대시보드로 지연 p50/p95, 처리량, 캐시 적중률, 오류 확인. 기본 꺼짐 (`ENABLE_METRICS=true`), Docker Compose 로 실행 | ✅ [#79](https://github.com/Albino403/Albino-server/issues/79) ([docs/monitoring.md](docs/monitoring.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
