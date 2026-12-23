@@ -83,7 +83,7 @@ app/
 scripts/                검증(check.py), 측정 스크립트
 tests/                  pytest (TestClient, conftest.py 의 client / png_bytes 픽스처, 오디오 도우미 tests/audio.py)
 monitoring/             Prometheus·Grafana Docker Compose + 대시보드 JSON (#79)
-docs/                   제품 소개, PoC 결과 등 측정 기록
+docs/                   동작 원리(architecture.md), 제품 소개, PoC 결과 등 측정 기록
 .claude/                Claude Code 하네스 (hooks, skills, 팀 공용 settings.json)
 ```
 
