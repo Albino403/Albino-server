@@ -194,6 +194,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
   첫 실행 때 PaddleOCR 모델을 내려받느라 수십 초 걸립니다.
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 - **시연 서버**는 발표용 Mac 노트북에서 `uv run python scripts/serve.py` 로 띄우고, Windows 앱 PC 가 같은 와이파이로 접속합니다. 설치부터 방화벽·인터넷 없는 시연까지 [`docs/deploy.md`](docs/deploy.md).
+- **학교 서버**(Ubuntu, 2 vCPU)에는 systemd 서비스로 늘 켜 두고 main 머지 시 자동 갱신합니다. 외부 접속이라 `APP_TOKEN` 필수. [`docs/deploy-server.md`](docs/deploy-server.md) (#92).
 - **자동 배포(CD):** 노트북에서 `uv run python scripts/deploy_watch.py` 를 켜 두면 main 에 머지되고 CI 가 통과한 뒤 약 1분 안에 서버가 새 코드로 다시 뜹니다. 시연 중에는 `.deploy-pause` 파일로 멈춥니다.
 - **모니터링:** `.env` 에 `ENABLE_METRICS=true` 를 넣고 `docker compose -f monitoring/docker-compose.yml up -d` → http://localhost:3000 에서 대시보드를 봅니다 ([`docs/monitoring.md`](docs/monitoring.md)). Docker 는 모니터링에만 쓰고 서버는 그대로 직접 실행합니다.
 - 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
