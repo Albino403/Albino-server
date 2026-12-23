@@ -20,6 +20,8 @@
 
 ## 동작 흐름
 
+전체 구조·처리 순서·오류 처리·메모리 상태는 [docs/architecture.md](docs/architecture.md) 에 정리되어 있습니다.
+
 ```mermaid
 sequenceDiagram
     participant App as Flutter 앱 (Windows)
@@ -218,7 +220,7 @@ app/
   core/          설정, 공통 오류
 scripts/         시연 서버 실행(serve)·자동 배포(deploy_watch)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
 monitoring/      Prometheus·Grafana (Docker Compose, 대시보드)
-docs/            PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)
+docs/            동작 원리(architecture), PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)
 tests/           테스트
 ```
 
