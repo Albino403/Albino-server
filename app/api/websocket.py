@@ -27,6 +27,12 @@ async def serve_websocket(ws: WebSocket, handler: Handler) -> None:
         await handler.send_error(exc)
         await ws.close(code=1008)
         return
-    await handler.run()
+    # 열린 연결 수 (#79). 경로 템플릿이라 값이 늘지 않는다 (/api/v1/stream 등)
+    gauge = ws.app.state.metrics.websockets.labels(ws.scope.get("path", "unknown"))
+    gauge.inc()
+    try:
+        await handler.run()
+    finally:
+        gauge.dec()
     if ws.client_state == WebSocketState.CONNECTED:
         await ws.close()

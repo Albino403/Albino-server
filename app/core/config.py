@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # 시청자용 낭독 페이지 /read/{token} (#52). false 면 낭독 주소 발급·페이지·이벤트가 404
     enable_read_page: bool = False
 
+    # Prometheus 메트릭 /metrics (#79). false 면 404. 켜면 이 PC·사설 네트워크에서만 연다
+    # (Docker 의 Prometheus 가 수집하도록). 숫자만 담고 이미지·문장은 넣지 않는다 (NFR-06)
+    enable_metrics: bool = False
+
     # 음성 자막 (STT-02~04, P1). mock | whisper (faster-whisper, uv sync --group stt)
     stt_engine: str = "whisper"
     # Whisper 모델 크기: tiny | base | small | ... (영어 전용은 tiny.en, base.en)

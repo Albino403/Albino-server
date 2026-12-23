@@ -3,6 +3,7 @@
 시연 서버는 **발표용 노트북에서 로컬로** 띄운다 (2026-12-21 결정, #36).
 클라우드·HTTPS·Docker 는 쓰지 않는다. 비용이 없고, 화면 이미지가 노트북 밖으로 나가지 않으며(NFR-06),
 OCR·음성 인식은 인터넷 없이 돈다.
+선택 사항인 모니터링(Prometheus·Grafana)만 Docker Compose 로 띄운다 ([`monitoring.md`](monitoring.md), #79).
 
 완료 기준: 이 문서 절차만으로 서버를 띄우고, 앱 PC 에서 `/health` 가 `"status": "ok"` 로 응답한다.
 

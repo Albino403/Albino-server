@@ -7,6 +7,7 @@ from starlette.requests import HTTPConnection
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
+from app.services.metrics import Metrics
 from app.services.ocr import OcrEngine
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
@@ -38,6 +39,10 @@ def get_speech_recognizer(request: HTTPConnection) -> SpeechRecognizer:
 
 def get_subtitle_hub(request: HTTPConnection) -> SubtitleHub:
     return request.app.state.subtitle_hub
+
+
+def get_metrics(request: HTTPConnection) -> Metrics:
+    return request.app.state.metrics
 
 
 def client_key(conn: HTTPConnection) -> str:
@@ -88,9 +93,36 @@ def require_read_page(settings: SettingsDep) -> None:
         raise AppError(404, "NOT_FOUND", "read page is disabled (set ENABLE_READ_PAGE=true)")
 
 
+def is_private_network(host: str | None) -> bool:
+    """이 PC 또는 사설 네트워크(공유기 내부망, Docker 네트워크)에서 온 요청인지."""
+    if is_local(host):
+        return True
+    try:
+        ip = ipaddress.ip_address(host or "")
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return (mapped or ip).is_private
+
+
+def require_metrics_access(request: Request, settings: SettingsDep) -> None:
+    """/metrics (#79) 는 ENABLE_METRICS=true 일 때만, 이 PC·사설 네트워크에서만 연다.
+
+    Docker 안의 Prometheus 는 루프백이 아니라 Docker 네트워크 주소로 들어오므로
+    사설 주소를 허용한다.
+    터널·프록시를 거친 요청은 바깥에서 온 것으로 보고 막는다.
+    """
+    if not settings.enable_metrics:
+        raise AppError(404, "NOT_FOUND", "metrics are disabled (set ENABLE_METRICS=true)")
+    proxied = any(h in request.headers for h in PROXY_HEADERS)
+    if proxied or not is_private_network(client_key(request)):
+        raise AppError(403, "FORBIDDEN", "metrics are only available on the local network")
+
+
 SessionDep = Annotated[SessionStore, Depends(get_session_store)]
 OcrDep = Annotated[OcrEngine, Depends(get_ocr_engine)]
 TranslatorDep = Annotated[Translator, Depends(get_translator)]
 CacheDep = Annotated[TranslationCache, Depends(get_translation_cache)]
 SttDep = Annotated[SpeechRecognizer, Depends(get_speech_recognizer)]
 SubtitleDep = Annotated[SubtitleHub, Depends(get_subtitle_hub)]
+MetricsDep = Annotated[Metrics, Depends(get_metrics)]

@@ -61,6 +61,7 @@ sequenceDiagram
 | 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지, 기본 꺼짐 (`ENABLE_AUDIO_STREAM=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)) | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
 | 시청자용 낭독 페이지 (선택 기능) | 이번 범위 밖(외부 공개는 추후 검토)이라 코드만 유지, 기본 꺼짐 (`ENABLE_READ_PAGE=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)). 시각장애인 시청자가 `/read/<token>` 을 열면 번역문을 화면낭독기가 자동으로 읽고, 버튼으로 브라우저 TTS 도 (다른 기기에서 열림, 읽기 전용 토큰) | ✅ [#52](https://github.com/Albino403/Albino-server/issues/52) ([docs/read-page.md](docs/read-page.md)) |
 | 방송 자막 주소 (확장) | `/overlay/<sessionId>` 를 OBS 브라우저 소스로 올리면 화면 새 문장·음성 자막 번역이 실시간으로 뜸 (기본은 이 PC 에서만) | ✅ [#51](https://github.com/Albino403/Albino-server/issues/51) ([docs/overlay.md](docs/overlay.md)) |
+| 모니터링 | `/metrics`(Prometheus) + Grafana 대시보드로 지연 p50/p95, 처리량, 캐시 적중률, 오류 확인. 기본 꺼짐 (`ENABLE_METRICS=true`), Docker Compose 로 실행 | ✅ [#79](https://github.com/Albino403/Albino-server/issues/79) ([docs/monitoring.md](docs/monitoring.md)) |
 
 ✅ 완료 · 🚧 진행 중 · 📋 예정 — 전체 작업은 [Issues](https://github.com/Albino403/Albino-server/issues)에서 확인할 수 있습니다.
 
@@ -88,6 +89,7 @@ PP-OCRv6 small 모델로 화면을 긴 변 640px 로 줄여 인식합니다 (`OC
 | OCR | PaddleOCR (PP-OCRv6) |
 | 음성 인식 | faster-whisper (Whisper base.en, 로컬) |
 | 번역 | DeepL 또는 OpenAI (비교 후 선정), 서버 메모리 LRU 캐시 |
+| 모니터링 | Prometheus, Grafana (Docker Compose, 선택) |
 | 개발 도구 | uv, ruff, pytest, GitHub Actions |
 | 클라이언트 | Flutter (Windows), 별도 저장소 |
 
@@ -191,6 +193,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - 같은 와이파이의 앱 개발 PC에서는 `http://<서버 PC IP>:8000` 으로 접속합니다.
 - **시연 서버**는 발표용 노트북에서 `uv run python scripts/serve.py` 로 띄웁니다. 설치부터 방화벽·인터넷 없는 시연까지 [`docs/deploy.md`](docs/deploy.md).
 - **자동 배포(CD):** 노트북에서 `uv run python scripts/deploy_watch.py` 를 켜 두면 main 에 머지되고 CI 가 통과한 뒤 약 1분 안에 서버가 새 코드로 다시 뜹니다. 시연 중에는 `.deploy-pause` 파일로 멈춥니다.
+- **모니터링:** `.env` 에 `ENABLE_METRICS=true` 를 넣고 `docker compose -f monitoring/docker-compose.yml up -d` → http://localhost:3000 에서 대시보드를 봅니다 ([`docs/monitoring.md`](docs/monitoring.md)). Docker 는 모니터링에만 쓰고 서버는 그대로 직접 실행합니다.
 - 시연 전에는 `uv run python scripts/demo_check.py --url http://<서버>:8000` 으로 체크리스트를 확인합니다 ([`docs/demo-rehearsal.md`](docs/demo-rehearsal.md)).
 
 ## 프로젝트 구조
@@ -209,10 +212,12 @@ app/
   services/stt/          음성 인식 (Whisper, Mock) + 문장 구간 나누기
   services/audio_stream.py  WebSocket 음성 자막
   services/subtitles.py  자막 웹 주소용 자막 모음 (메모리) + SSE
+  services/metrics.py    Prometheus 메트릭, api/metrics.py 가 /metrics 로 내보냄
   api/pages.py, pages/  자막 화면 /overlay/{sessionId}, 낭독 페이지 /read/{token}
   schemas/       요청·응답 형식
   core/          설정, 공통 오류
 scripts/         시연 서버 실행(serve)·자동 배포(deploy_watch)·모델 미리 받기, 테스트 이미지 생성, OCR(합성·실제 스크린샷)·번역·음성 인식 벤치마크, 지연 측정, 시연 전 점검, OpenAPI 생성, 검증
+monitoring/      Prometheus·Grafana (Docker Compose, 대시보드)
 docs/            PoC 측정 결과, 사용법, 예전 제품 소개(product-brief, 참고용)
 tests/           테스트
 ```

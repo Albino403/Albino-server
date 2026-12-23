@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -8,11 +9,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.formparsers import MultiPartParser
 
-from app.api import pages
+from app.api import metrics, pages
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import error_body, register_exception_handlers
 from app.services.cache import TranslationCache
+from app.services.metrics import UNMATCHED_ROUTE, Metrics
 from app.services.ocr import create_ocr_engine
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
@@ -84,6 +86,8 @@ def create_app() -> FastAPI:
     settings = get_settings()
     keep_uploads_in_memory(settings.max_image_bytes)
     app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
+    # 요청 기록은 lifespan 전에도 쓰일 수 있어 앱을 만들 때 둔다 (#79)
+    app.state.metrics = Metrics()
     register_exception_handlers(app)
     body_limit = settings.max_image_bytes + 1024 * 1024
 
@@ -101,9 +105,29 @@ def create_app() -> FastAPI:
             )
         return await call_next(request)
 
+    @app.middleware("http")
+    async def record_metrics(request: Request, call_next):
+        """요청 수·처리 시간을 경로 템플릿 단위로 센다 (#79).
+
+        세션 ID 같은 값은 라벨에 넣지 않는다.
+        """
+        start = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            path = getattr(route, "path", UNMATCHED_ROUTE)
+            app.state.metrics.observe_request(
+                request.method, path, status, time.perf_counter() - start
+            )
+
     app.include_router(api_router, prefix=settings.api_prefix)
     # 자막·낭독 화면은 사람이 주소창에 치는 주소라 /api/v1 밖에 둔다
     app.include_router(pages.router)
+    app.include_router(metrics.router)
     return app
 
 
