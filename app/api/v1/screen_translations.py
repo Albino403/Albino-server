@@ -24,7 +24,7 @@ router = APIRouter(tags=["screen-translations"])
 @router.post(
     "/screen-translations",
     response_model=ScreenTranslationResponse,
-    responses=error_responses(400, 413, 415, 422, 429, 500, 503, 504),
+    responses=error_responses(400, 401, 413, 415, 422, 429, 500, 503, 504),
 )
 async def screen_translations(
     settings: SettingsDep,

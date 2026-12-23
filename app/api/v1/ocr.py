@@ -14,7 +14,7 @@ router = APIRouter(tags=["ocr"])
 @router.post(
     "/ocr",
     response_model=OcrResponse,
-    responses=error_responses(400, 413, 415, 422, 429, 500, 503, 504),
+    responses=error_responses(400, 401, 413, 415, 422, 429, 500, 503, 504),
 )
 async def ocr(
     settings: SettingsDep,

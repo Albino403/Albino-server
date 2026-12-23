@@ -64,6 +64,16 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (APP_TOKEN 을 설정한 서버에서 X-App-Token 헤더가 없거나 틀림)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "413": {
             "description": "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
             "content": {
@@ -175,6 +185,16 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (APP_TOKEN 을 설정한 서버에서 X-App-Token 헤더가 없거나 틀림)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "413": {
             "description": "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
             "content": {
@@ -268,6 +288,16 @@
           },
           "400": {
             "description": "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (APP_TOKEN 을 설정한 서버에서 X-App-Token 헤더가 없거나 틀림)",
             "content": {
               "application/json": {
                 "schema": {
@@ -370,6 +400,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "UNAUTHORIZED (APP_TOKEN 을 설정한 서버에서 X-App-Token 헤더가 없거나 틀림)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "RATE_LIMITED (Retry-After 헤더: 기다릴 초) · TOO_MANY_VIEWERS (낭독 페이지 접속 수 초과)",

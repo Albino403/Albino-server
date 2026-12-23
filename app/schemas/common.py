@@ -46,6 +46,7 @@ READ_TOKEN_PATTERN = r"^[A-Za-z0-9_-]{22}$"
 
 _ERROR_DOCS = {
     400: "INVALID_REQUEST · UNSUPPORTED_LANGUAGE",
+    401: "UNAUTHORIZED (APP_TOKEN 을 설정한 서버에서 X-App-Token 헤더가 없거나 틀림)",
     403: "FORBIDDEN (이 PC 밖에서 자막 페이지 접근, OVERLAY_ALLOW_REMOTE=false)",
     404: "NOT_FOUND (낭독 주소의 방송 세션이 없음: 아직 시작 전이거나 서버 재시작으로 주소가 바뀜)",
     413: "PAYLOAD_TOO_LARGE (이미지 크기, 문장 개수·길이 초과)",
