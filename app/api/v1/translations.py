@@ -23,6 +23,7 @@ router = APIRouter(tags=["translations"])
 
 @router.post(
     "/translations",
+    summary="문장 묶음 번역",
     response_model=TranslationResponse,
     responses=error_responses(400, 401, 413, 429, 500, 503, 504),
 )
@@ -34,6 +35,16 @@ async def translations(
     sessions: SessionDep,
     metrics: MetricsDep,
 ) -> TranslationResponse:
+    """문장 여러 개를 한 번에 번역한다. 결과 `items` 는 요청과 같은 순서·같은 `id`.
+
+    - `sourceLanguage: auto` 면 문장마다 언어를 판별한다.
+      지원 언어가 아니면 `error: UNSUPPORTED_LANGUAGE`, 이미 목표 언어인 문장은 그대로 둔다.
+    - `mode`: `general`(기본), `game`(게임 대사·UI), `education`
+    - `context`: 바로 앞 문장들 (번역 품질 참고용, 번역하지 않는다). `glossary`: 꼭 지킬 용어
+    - 같은 문장은 캐시에서 바로 돌려준다 (`cached: true`).
+    - 문장 하나만 실패하면 그 항목만 `translatedText: null`, `error` 에 오류 코드.
+      앱은 원문을 그대로 둔다.
+    """
     validate_languages(settings, body.source_language, body.target_language)
     texts = [item.text for item in body.items]
     policy = RetryPolicy.from_settings(settings)

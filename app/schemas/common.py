@@ -2,6 +2,14 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 
+def examples(*items: dict) -> ConfigDict:
+    """Swagger(/docs) 에 보일 예시 (#100). CamelModel 의 설정에 합쳐진다.
+
+    예시는 JSON 모양(camelCase)으로 쓴다. tests/test_openapi_docs.py 가 모델로 검증한다.
+    """
+    return ConfigDict(json_schema_extra={"examples": list(items)})
+
+
 class CamelModel(BaseModel):
     """JSON은 camelCase(frameId), 파이썬 코드는 snake_case(frame_id)."""
 

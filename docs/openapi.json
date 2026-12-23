@@ -2,6 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Albino Server",
+    "description": "\n게임·영상 화면 속 영어를 인식(OCR)해 **한국어로 번역**하고, 원래 위치(bbox)와 함께 돌려주는\n알비노 Flutter 데스크톱 앱의 서버입니다.\n\n## 처리 흐름\n\n1. 앱이 화면을 캡처해 `POST /api/v1/screen-translations` (또는 WebSocket `/api/v1/stream`)로 보낸다.\n2. 서버가 글자 줄과 위치를 찾고(OCR), 영어 문장을 한국어로 번역한다.\n3. 앱은 받은 `bbox` 자리에 `translatedText` 를 덮어 그린다.\n\n`bbox` 는 **보낸 이미지 기준 픽셀, 원점은 왼쪽 위**입니다. 이미지는 메모리에서만 처리하고 저장하지 않습니다.\n\n## 접속 토큰\n\n서버에 `APP_TOKEN` 이 설정돼 있으면(학교 서버) 앱 API 는 `X-App-Token` 헤더가 필요합니다.\n이 화면에서 직접 호출하려면 오른쪽 위 **Authorize** 에 토큰을 넣으세요. 시연 Mac 서버는 토큰이 없습니다.\n`/health` 는 토큰 없이 부를 수 있습니다.\n\n## 오류 형식\n\n모든 오류는 같은 모양입니다: `{\"error\": {\"code\": \"UPPER_SNAKE_CODE\", \"message\": \"...\"}}`.\n`429 RATE_LIMITED` 는 `Retry-After` 헤더(초)를 함께 보냅니다.\n화면 번역은 번역기가 느리거나 장애여도 200 이고, 번역 못 한 줄만 `translatedText: null` + `error` 입니다.\n\n## WebSocket `/api/v1/stream` (이 화면에 나오지 않음)\n\nSwagger 는 WebSocket 을 표시하지 못해 여기 적습니다. 연결을 유지한 채 프레임을 계속 보내는 실시간 화면 번역이며,\n처리가 밀리면 **최신 프레임만** 처리합니다. 접속 토큰은 연결할 때 같은 `X-App-Token` 헤더로 보냅니다.\n\n| 방향 | 메시지 |\n|---|---|\n| 앱 → 서버 | `{\"type\": \"start\", \"targetLanguage\": \"ko\", \"sessionId\"?, \"sourceLanguage\"?, \"mode\"?, \"minConfidence\"?}` |\n| 앱 → 서버 | `{\"type\": \"frame\", \"frameId\": \"...\"}` 바로 다음에 이미지(PNG·JPEG) 바이너리 1개 |\n| 앱 → 서버 | `{\"type\": \"stop\"}` (세션 기록·방송 자막을 지운다) |\n| 서버 → 앱 | `{\"type\": \"result\", ...}` 본문은 `POST /screen-translations` 응답과 같다 |\n| 서버 → 앱 | `{\"type\": \"error\", \"frameId\": \"...\" 또는 null, \"error\": {\"code\", \"message\"}}` |\n\n요청 제한·토큰 오류는 `error` 메시지를 보낸 뒤 1008 로 닫습니다.\n\n## 더 보기\n\n- [Flutter 연동 합의](https://github.com/Albino403/Albino-server/blob/main/docs/flutter-integration.md)\n- [서버 동작 원리](https://github.com/Albino403/Albino-server/blob/main/docs/architecture.md)\n- [OBS 자막 화면](https://github.com/Albino403/Albino-server/blob/main/docs/overlay.md)\n",
     "version": "0.1.0"
   },
   "paths": {
@@ -10,7 +11,8 @@
         "tags": [
           "health"
         ],
-        "summary": "Health",
+        "summary": "서버 상태 확인",
+        "description": "OCR 엔진·번역기가 준비됐는지 알려 준다. 토큰·요청 제한 없이 부를 수 있다.\n\n- `status`: 둘 다 준비 `ok`, 하나만 `degraded`, 둘 다 안 됨 `down`\n- `mockMode`: true 면 실제 엔진 대신 고정된 가짜 결과를 돌려준다 (앱 연동 테스트용)\n- `stt` 는 선택 기능(음성 자막)이라 `status` 계산에 넣지 않는다",
         "operationId": "health_api_v1_health_get",
         "responses": {
           "200": {
@@ -31,7 +33,8 @@
         "tags": [
           "ocr"
         ],
-        "summary": "Ocr",
+        "summary": "화면 캡처에서 글자와 위치 인식",
+        "description": "캡처 이미지(PNG·JPEG)에서 글자 줄과 위치(bbox)를 찾는다. 번역은 하지 않는다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**. 서버가 줄여서 인식해도 원래 크기로 되돌린다.\n- `sessionId` 를 보내면 직전 프레임과 같은 이미지일 때\n  `skipped: true`, `blocks: []` 로 OCR 을 생략한다.\n- 글자 줄마다 `changed` 는 직전 프레임에 없던 문장이면 true.\n- `minConfidence` 보다 확신도가 낮은 줄은 뺀다 (안 보내면 서버 기본값 0.5).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
         "operationId": "ocr_api_v1_ocr_post",
         "requestBody": {
           "content": {
@@ -144,7 +147,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/translations": {
@@ -152,7 +160,8 @@
         "tags": [
           "translations"
         ],
-        "summary": "Translations",
+        "summary": "문장 묶음 번역",
+        "description": "문장 여러 개를 한 번에 번역한다. 결과 `items` 는 요청과 같은 순서·같은 `id`.\n\n- `sourceLanguage: auto` 면 문장마다 언어를 판별한다.\n  지원 언어가 아니면 `error: UNSUPPORTED_LANGUAGE`, 이미 목표 언어인 문장은 그대로 둔다.\n- `mode`: `general`(기본), `game`(게임 대사·UI), `education`\n- `context`: 바로 앞 문장들 (번역 품질 참고용, 번역하지 않는다). `glossary`: 꼭 지킬 용어\n- 같은 문장은 캐시에서 바로 돌려준다 (`cached: true`).\n- 문장 하나만 실패하면 그 항목만 `translatedText: null`, `error` 에 오류 코드.\n  앱은 원문을 그대로 둔다.",
         "operationId": "translations_api_v1_translations_post",
         "requestBody": {
           "content": {
@@ -255,7 +264,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/screen-translations": {
@@ -263,7 +277,8 @@
         "tags": [
           "screen-translations"
         ],
-        "summary": "Screen Translations",
+        "summary": "화면 번역 (OCR + 번역 한 번에)",
+        "description": "캡처 이미지에서 글자를 인식하고 바로 번역해, 원래 위치(bbox)와 함께 돌려준다.\n\n앱의 기본 흐름이다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**.\n  앱은 이 위치에 `translatedText` 를 덮어 그린다.\n- `sessionId` 를 보내면 같은 화면은 `skipped: true` 로 건너뛰고,\n  줄마다 `changed` 로 새 문장을 알려 준다.\n- 문장 하나만 번역에 실패하면 그 줄만 `translatedText: null`, `error` 에 코드 (앱은 원문 유지).\n- 계속 보내는 실시간 번역은 WebSocket `/api/v1/stream` 을 쓴다 (맨 위 설명 참고).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
         "operationId": "screen_translations_api_v1_screen_translations_post",
         "requestBody": {
           "content": {
@@ -376,7 +391,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/{session_id}": {
@@ -384,8 +404,14 @@
         "tags": [
           "sessions"
         ],
-        "summary": "Delete Session",
+        "summary": "세션 끝내기",
+        "description": "번역을 멈출 때 부른다. 직전 프레임 기록·문장 목록과 방송 자막을 지운다.\n\n없는 세션이어도 204.\n부르지 않아도 10분(SESSION_TTL_SECONDS) 동안 요청이 없으면 서버가 알아서 지운다.",
         "operationId": "delete_session_api_v1_sessions__session_id__delete",
+        "security": [
+          {
+            "AppToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "session_id",
@@ -449,7 +475,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Subtitle Stream",
+        "summary": "방송 자막 실시간 받기 (SSE)",
         "description": "세션의 새 자막(화면 번역의 새 문장, 음성 자막의 확정 문장)을 실시간으로 보낸다.",
         "operationId": "subtitle_stream_api_v1_subtitles__session_id__events_get",
         "parameters": [
@@ -519,7 +545,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Url",
+        "summary": "낭독 페이지 주소 받기 (선택 기능)",
         "description": "시청자용 낭독 페이지 주소 (#52). 스트리머 앱이 받아 방송 공지·채팅에 알린다.\n\n시청자에게 sessionId 를 주지 않도록 읽기 전용 토큰으로 된 주소를 돌려준다.",
         "operationId": "read_url_api_v1_subtitles__session_id__read_url_get",
         "parameters": [
@@ -603,7 +629,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Events",
+        "summary": "낭독 페이지 자막 받기 (선택 기능, SSE)",
         "description": "낭독 페이지가 받는 번역문. 지난 자막은 목록용, 새 자막은 자동 낭독용.",
         "operationId": "read_events_api_v1_read__token__events_get",
         "parameters": [
@@ -673,7 +699,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Overlay Page",
+        "summary": "OBS 자막 화면 (HTML)",
         "description": "투명 배경 자막 페이지. 옵션은 쿼리로: size, color, pos, duration, lines, original, bg.\n\n세션 ID 는 페이지 스크립트가 주소에서 읽는다 (HTML 에 끼워 넣지 않는다).",
         "operationId": "overlay_page_overlay__session_id__get",
         "parameters": [
@@ -747,7 +773,7 @@
         "tags": [
           "subtitles"
         ],
-        "summary": "Read Page",
+        "summary": "시청자 낭독 페이지 (선택 기능, HTML)",
         "description": "시청자용 낭독 페이지. 새 번역문을 화면낭독기가 읽고, 버튼으로 브라우저 TTS 를 켤 수 있다.\n\n방송 전·재시작 뒤처럼 세션이 없어도 페이지는 열리고, 페이지가 상태를 알려 주며 다시 연결한다.\n토큰은 페이지 스크립트가 주소에서 읽는다.",
         "operationId": "read_page_read__token__get",
         "parameters": [
@@ -1058,7 +1084,26 @@
           "translator",
           "stt"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "examples": [
+          {
+            "mockMode": false,
+            "ocr": {
+              "engine": "paddleocr",
+              "ready": true
+            },
+            "status": "ok",
+            "stt": {
+              "engine": "disabled",
+              "ready": false
+            },
+            "translator": {
+              "provider": "deepl",
+              "ready": true
+            },
+            "version": "0.1.0"
+          }
+        ]
       },
       "OcrBlock": {
         "properties": {
@@ -1172,7 +1217,53 @@
           "blocks",
           "timings"
         ],
-        "title": "OcrResponse"
+        "title": "OcrResponse",
+        "examples": [
+          {
+            "blocks": [
+              {
+                "angle": 0.0,
+                "bbox": {
+                  "height": 38,
+                  "width": 356,
+                  "x": 412,
+                  "y": 588
+                },
+                "changed": true,
+                "confidence": 0.97,
+                "id": "b1",
+                "language": "en",
+                "polygon": [
+                  [
+                    412,
+                    588
+                  ],
+                  [
+                    768,
+                    588
+                  ],
+                  [
+                    768,
+                    626
+                  ],
+                  [
+                    412,
+                    626
+                  ]
+                ],
+                "text": "Welcome, adventurer!"
+              }
+            ],
+            "frameId": "f-001",
+            "imageHeight": 720,
+            "imageWidth": 1280,
+            "skipped": false,
+            "timings": {
+              "decodeMs": 8,
+              "ocrMs": 210
+            }
+          }
+        ]
       },
       "OcrStatus": {
         "properties": {
@@ -1404,7 +1495,57 @@
           "blocks",
           "timings"
         ],
-        "title": "ScreenTranslationResponse"
+        "title": "ScreenTranslationResponse",
+        "examples": [
+          {
+            "blocks": [
+              {
+                "angle": 0.0,
+                "bbox": {
+                  "height": 38,
+                  "width": 356,
+                  "x": 412,
+                  "y": 588
+                },
+                "cached": false,
+                "changed": true,
+                "confidence": 0.97,
+                "id": "b1",
+                "language": "en",
+                "polygon": [
+                  [
+                    412,
+                    588
+                  ],
+                  [
+                    768,
+                    588
+                  ],
+                  [
+                    768,
+                    626
+                  ],
+                  [
+                    412,
+                    626
+                  ]
+                ],
+                "text": "Welcome, adventurer!",
+                "translatedText": "환영합니다, 모험가님!"
+              }
+            ],
+            "frameId": "f-001",
+            "imageHeight": 720,
+            "imageWidth": 1280,
+            "skipped": false,
+            "timings": {
+              "decodeMs": 8,
+              "ocrMs": 210,
+              "totalMs": 620,
+              "translateMs": 400
+            }
+          }
+        ]
       },
       "SttStatus": {
         "properties": {
@@ -1551,7 +1692,33 @@
           "targetLanguage",
           "items"
         ],
-        "title": "TranslationRequest"
+        "title": "TranslationRequest",
+        "examples": [
+          {
+            "context": [],
+            "glossary": [
+              {
+                "source": "Captain",
+                "target": "대장"
+              }
+            ],
+            "items": [
+              {
+                "id": "1",
+                "text": "Welcome, adventurer!"
+              },
+              {
+                "id": "2",
+                "text": "Continue"
+              }
+            ],
+            "mode": "game",
+            "requestId": "r-001",
+            "sessionId": "3f1c2a9e-7b4d-4e21-9c55-0a8f6d2b1e73",
+            "sourceLanguage": "en",
+            "targetLanguage": "ko"
+          }
+        ]
       },
       "TranslationResponse": {
         "properties": {
@@ -1581,7 +1748,28 @@
           "items",
           "timings"
         ],
-        "title": "TranslationResponse"
+        "title": "TranslationResponse",
+        "examples": [
+          {
+            "items": [
+              {
+                "cached": false,
+                "id": "1",
+                "translatedText": "환영합니다, 모험가님!"
+              },
+              {
+                "cached": true,
+                "id": "2",
+                "translatedText": "계속"
+              }
+            ],
+            "provider": "deepl",
+            "requestId": "r-001",
+            "timings": {
+              "translateMs": 400
+            }
+          }
+        ]
       },
       "TranslationTimings": {
         "properties": {
@@ -1654,6 +1842,40 @@
         ],
         "title": "ValidationError"
       }
+    },
+    "securitySchemes": {
+      "AppToken": {
+        "type": "apiKey",
+        "description": "서버에 APP_TOKEN 이 설정돼 있을 때만 필요하다 (학교 서버). 시연 Mac 은 비워 둔다.",
+        "in": "header",
+        "name": "X-App-Token"
+      }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "서버·엔진 상태. 앱 시작 때와 연결 확인에 쓴다."
+    },
+    {
+      "name": "screen-translations",
+      "description": "**앱의 기본 흐름.** 캡처 한 장 → 글자 인식 + 번역 + 위치를 한 번에."
+    },
+    {
+      "name": "ocr",
+      "description": "글자 인식만 (번역 없음). OCR 결과를 따로 확인할 때."
+    },
+    {
+      "name": "translations",
+      "description": "문장 번역만 (이미지 없음)."
+    },
+    {
+      "name": "sessions",
+      "description": "번역을 멈출 때 세션 기록을 지운다."
+    },
+    {
+      "name": "subtitles",
+      "description": "OBS 방송 자막(확장 제안)과 시청자 낭독 페이지(선택 기능, 기본 꺼짐). 앱의 화면 번역에는 필요 없다."
+    }
+  ]
 }

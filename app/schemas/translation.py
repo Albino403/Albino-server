@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
-from app.schemas.common import CamelModel
+from app.schemas.common import CamelModel, examples
 
 TranslationMode = Literal["general", "game", "education"]
 
@@ -26,6 +26,22 @@ class GlossaryEntry(CamelModel):
 
 
 class TranslationRequest(CamelModel):
+    model_config = examples(
+        {
+            "requestId": "r-001",
+            "sessionId": "3f1c2a9e-7b4d-4e21-9c55-0a8f6d2b1e73",
+            "sourceLanguage": "en",
+            "targetLanguage": "ko",
+            "mode": "game",
+            "items": [
+                {"id": "1", "text": "Welcome, adventurer!"},
+                {"id": "2", "text": "Continue"},
+            ],
+            "context": [],
+            "glossary": [{"source": "Captain", "target": "대장"}],
+        }
+    )
+
     request_id: str
     session_id: str | None = None
     source_language: str
@@ -49,6 +65,23 @@ class TranslationTimings(CamelModel):
 
 
 class TranslationResponse(CamelModel):
+    model_config = examples(
+        {
+            "requestId": "r-001",
+            "provider": "deepl",
+            "items": [
+                {
+                    "id": "1",
+                    "translatedText": "환영합니다, 모험가님!",
+                    "cached": False,
+                    "error": None,
+                },
+                {"id": "2", "translatedText": "계속", "cached": True, "error": None},
+            ],
+            "timings": {"translateMs": 400},
+        }
+    )
+
     request_id: str
     provider: str
     items: list[TranslationItemOut]

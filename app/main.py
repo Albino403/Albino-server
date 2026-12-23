@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.formparsers import MultiPartParser
 
 from app.api import metrics, pages
+from app.api.openapi_docs import DESCRIPTION, TAGS
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import error_body, register_exception_handlers
@@ -85,7 +86,13 @@ def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
     keep_uploads_in_memory(settings.max_image_bytes)
-    app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.version,
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
+        lifespan=lifespan,
+    )
     # 요청 기록은 lifespan 전에도 쓰일 수 있어 앱을 만들 때 둔다 (#79)
     app.state.metrics = Metrics()
     register_exception_handlers(app)

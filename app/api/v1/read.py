@@ -20,6 +20,7 @@ router = APIRouter(tags=["subtitles"], dependencies=[Depends(require_read_page)]
 
 @router.get(
     "/read/{token}/events",
+    summary="낭독 페이지 자막 받기 (선택 기능, SSE)",
     response_class=StreamingResponse,
     responses={
         200: {

@@ -13,6 +13,7 @@ router = APIRouter(tags=["ocr"])
 
 @router.post(
     "/ocr",
+    summary="화면 캡처에서 글자와 위치 인식",
     response_model=OcrResponse,
     responses=error_responses(400, 401, 413, 415, 422, 429, 500, 503, 504),
 )
@@ -27,6 +28,15 @@ async def ocr(
     source_language: Annotated[str, Form(alias="sourceLanguage")] = "en",
     min_confidence: Annotated[float | None, Form(alias="minConfidence", ge=0, le=1)] = None,
 ) -> OcrResponse:
+    """캡처 이미지(PNG·JPEG)에서 글자 줄과 위치(bbox)를 찾는다. 번역은 하지 않는다.
+
+    - bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**. 서버가 줄여서 인식해도 원래 크기로 되돌린다.
+    - `sessionId` 를 보내면 직전 프레임과 같은 이미지일 때
+      `skipped: true`, `blocks: []` 로 OCR 을 생략한다.
+    - 글자 줄마다 `changed` 는 직전 프레임에 없던 문장이면 true.
+    - `minConfidence` 보다 확신도가 낮은 줄은 뺀다 (안 보내면 서버 기본값 0.5).
+    - 이미지는 메모리에서만 처리하고 저장하지 않는다.
+    """
     data = await read_upload(image, settings.max_image_bytes)
     frame = await recognize_frame(settings, engine, sessions, data, session_id, min_confidence)
     metrics.observe_frame(frame.skipped, frame.ocr_ms)

@@ -2,7 +2,8 @@ import hmac
 import ipaddress
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Security
+from fastapi.security import APIKeyHeader
 from starlette.requests import HTTPConnection
 
 from app.core.config import Settings, get_settings
@@ -75,7 +76,22 @@ def check_app_token(conn: HTTPConnection, settings: Settings) -> None:
         raise AppError(401, "UNAUTHORIZED", "missing or invalid X-App-Token header")
 
 
-def require_app_token(request: Request, settings: SettingsDep) -> None:
+# Swagger(/docs) 의 Authorize 버튼에 토큰 입력칸을 보이기 위한 선언 (#100).
+# auto_error=False: 헤더가 없어도 여기서 막지 않는다.
+# 검사는 check_app_token 이 한다 (APP_TOKEN 이 비면 통과)
+app_token_scheme = APIKeyHeader(
+    name="X-App-Token",
+    scheme_name="AppToken",
+    description="서버에 APP_TOKEN 이 설정돼 있을 때만 필요하다 (학교 서버). 시연 Mac 은 비워 둔다.",
+    auto_error=False,
+)
+
+
+def require_app_token(
+    request: Request,
+    settings: SettingsDep,
+    _token: Annotated[str | None, Security(app_token_scheme)] = None,
+) -> None:
     """라우터 dependencies 에 붙여 쓴다. 요청 제한 뒤에 둬서 토큰 추측도 횟수 제한을 받게 한다."""
     check_app_token(request, settings)
 
