@@ -26,7 +26,7 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 ## 결정 사항 (바꾸려면 사용자에게 묻는다)
 
 - 제품 방향: Flutter 앱 + FastAPI 서버 (노션 `알비노`, 2026-12-22)
-- 시연 서버: 발표용 노트북에서 로컬 실행 (#36, `docs/deploy.md`)
+- 시연 서버: 발표용 Mac 노트북(Apple Silicon)에서 로컬 실행, 앱(Windows PC)은 같은 와이파이로 접속 (#36, #81, `docs/deploy.md`)
 - DB 를 쓰지 않는다. 서버 상태는 모두 메모리, 재시작하면 사라져도 된다 (#10 댓글, 2026-12-22)
 - Docker 는 모니터링(Prometheus·Grafana, `monitoring/`)에만 쓴다. 서버는 Docker 없이 직접 실행 (#79, 2026-12-23)
 - 이미지·오디오는 저장하지 않는다 (NFR-06)
