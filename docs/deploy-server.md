@@ -19,7 +19,8 @@ SSH 로 접속한 뒤:
 
 ```bash
 sudo apt update
-sudo apt install -y git curl libgl1 libglib2.0-0      # libgl1·libglib2.0: OpenCV(PaddleOCR) 가 필요
+sudo apt install -y git curl libgl1 libglib2.0-0 libgomp1
+# libgl1·libglib2.0: OpenCV(PaddleOCR), libgomp1: PaddlePaddle(OpenMP). 없으면 ImportError: libgomp.so.1 (#95)
 curl -LsSf https://astral.sh/uv/install.sh | sh        # uv (~/.local/bin/uv)
 source ~/.bashrc
 
