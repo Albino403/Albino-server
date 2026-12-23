@@ -9,6 +9,7 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 항목 | 현재 서버 | 합의 |
 | --- | --- | --- |
 | 주소 | 개발: `http://<서버 PC IP>:8000`, base path `/api/v1` | ☐ |
+| 접속 토큰 (#91) | 서버에 `APP_TOKEN` 이 설정돼 있으면(학교 서버 등 외부 서버) 모든 요청과 WS 연결에 `X-App-Token: <값>` 헤더를 보낸다. 없거나 틀리면 401 `UNAUTHORIZED` (WS 는 오류 메시지 후 1008). 값은 `--dart-define` 으로 넣고 로그·저장소에 남기지 않는다. 로컬 서버는 비어 있어 헤더가 없어도 된다 | ☐ |
 | 이미지 전송 | `multipart/form-data` 의 `image` 파일, PNG 또는 JPEG, 최대 5MB (`MAX_IMAGE_BYTES`) | ☐ |
 | 좌표 | 보낸 이미지 기준 픽셀, 원점 왼쪽 위, `bbox: {x, y, width, height}`. 영역 캡처면 그 영역 기준이고 화면 오프셋·DPI 는 Flutter 가 더한다 | ☐ |
 | 요청 짝 맞추기 | `frameId` (OCR·통합), `requestId` (번역) 를 그대로 돌려준다. 늦게 온 응답은 앱이 버린다 | ☐ |
