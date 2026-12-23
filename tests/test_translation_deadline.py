@@ -98,7 +98,9 @@ def test_from_settings_starts_deadline_now():
     p = RetryPolicy.from_settings(settings)
     assert p.deadline is not None
     assert before + 1.5 <= p.deadline <= time.monotonic() + 1.5
-    assert 1.4 < p.remaining() <= 1.5
+    # Windows 는 monotonic 해상도가 ~15ms 라 시계가 그대로면 (t + 1.5) - t 를 계산한다.
+    # 부동소수 오차로 1.5 를 아주 조금 넘을 수 있어 여유를 둔다 (#87)
+    assert 1.4 < p.remaining() <= 1.5 + 1e-6
 
 
 def test_no_deadline_means_unbounded():
