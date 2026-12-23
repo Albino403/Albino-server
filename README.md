@@ -99,6 +99,7 @@ PP-OCRv6 small 모델로 화면을 긴 변 640px 로 줄여 인식합니다 (`OC
 ## API
 
 Base path `/api/v1` · 서버 실행 후 `http://localhost:8000/docs` 에서 전체 문서를 볼 수 있습니다.
+Swagger 화면에서 바로 호출해 볼 수 있고, `APP_TOKEN` 을 켠 서버(학교 서버)는 오른쪽 위 **Authorize** 에 토큰을 넣습니다. WebSocket `/stream` 메시지 형식은 Swagger 첫 화면 소개 글에 있습니다 (#100).
 API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 합의·지연 측정은 [`docs/flutter-integration.md`](docs/flutter-integration.md).
 
 | 메서드 | 경로 | 설명 |
