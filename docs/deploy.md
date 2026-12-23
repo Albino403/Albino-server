@@ -17,6 +17,7 @@ OCR·음성 인식은 인터넷 없이 돈다.
 uv sync --group ocr --group stt              # 1. 설치 (처음 한 번)
 cp .env.example .env                         # 2. 설정 (처음 한 번, 아래 표대로 수정)
 uv run python scripts/prefetch_models.py     # 3. 모델 미리 받기 (인터넷 있을 때 한 번)
+uv run --group ocr python scripts/ocr_load_check.py  # 3-1. 이 노트북 OCR 속도 점검 (노트북이 바뀌면 꼭, #106)
 uv run python scripts/serve.py               # 4. 실행 → 출력된 "앱 PC" 주소를 앱에 입력
                                              #    (main 머지 시 자동 갱신: scripts/deploy_watch.py, 아래 "자동 배포")
 uv run python scripts/demo_check.py --url http://<Mac IP>:8000   # 5. 앱 PC 에서 점검
