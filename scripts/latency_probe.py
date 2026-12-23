@@ -16,6 +16,7 @@
 import argparse
 import glob
 import io
+import os
 import statistics
 import sys
 import time
@@ -166,6 +167,12 @@ def table(results: dict[str, dict[str, tuple[float, float]]]) -> str:
     return "\n".join(lines)
 
 
+def auth_headers() -> dict[str, str]:
+    """서버에 APP_TOKEN 이 있으면 같은 값을 환경 변수 APP_TOKEN 으로 주고 실행한다 (#91, #92)."""
+    token = os.environ.get("APP_TOKEN", "")
+    return {"X-App-Token": token} if token else {}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:8000")
@@ -183,7 +190,7 @@ def main() -> None:
 
     probes = {"integrated": probe_integrated, "split": probe_split}
     results = {}
-    with httpx.Client(base_url=args.url, timeout=args.timeout) as client:
+    with httpx.Client(base_url=args.url, timeout=args.timeout, headers=auth_headers()) as client:
         health = client.get(f"{API}/health").json()
         print(f"서버: {args.url} · {health}")
         print(f"이미지 {len(images)}장 × {args.runs}회 · 형식 {args.format}\n")

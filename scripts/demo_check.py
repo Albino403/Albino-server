@@ -9,6 +9,7 @@
 import argparse
 import io
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -204,6 +205,12 @@ def run_checks(client: httpx.Client, allow_mock: bool = False, runs: int = 5) ->
     ]
 
 
+def auth_headers() -> dict[str, str]:
+    """서버에 APP_TOKEN 이 있으면 같은 값을 환경 변수 APP_TOKEN 으로 주고 실행한다 (#91, #92)."""
+    token = os.environ.get("APP_TOKEN", "")
+    return {"X-App-Token": token} if token else {}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:8000")
@@ -211,7 +218,7 @@ def main() -> None:
     ap.add_argument("--runs", type=int, default=5, help="지연 측정 반복 횟수")
     args = ap.parse_args()
 
-    with httpx.Client(base_url=args.url, timeout=30) as client:
+    with httpx.Client(base_url=args.url, timeout=30, headers=auth_headers()) as client:
         checks = run_checks(client, args.allow_mock, args.runs)
 
     print(f"시연 전 점검 · {args.url}\n")
