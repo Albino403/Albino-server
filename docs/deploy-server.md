@@ -15,11 +15,12 @@
 
 ## 1. 설치 (처음 한 번)
 
-SSH 로 접속한 뒤:
+SSH 로 접속한 뒤 **한 줄씩** 실행한다 (여러 줄을 한 번에 붙여 넣으면 `nano` 같은 대화형 명령이 입력을 받지 못한다):
 
 ```bash
 sudo apt update
-sudo apt install -y git curl libgl1 libglib2.0-0      # libgl1·libglib2.0: OpenCV(PaddleOCR) 가 필요
+sudo apt install -y git curl libgl1 libglib2.0-0 libgomp1
+# libgl1·libglib2.0: OpenCV(PaddleOCR), libgomp1: PaddlePaddle(OpenMP). 없으면 ImportError: libgomp.so.1 (#95)
 curl -LsSf https://astral.sh/uv/install.sh | sh        # uv (~/.local/bin/uv)
 source ~/.bashrc
 
@@ -33,7 +34,7 @@ uv run python scripts/prefetch_models.py               # OCR 모델 미리 받�
 
 ```bash
 cp .env.example .env
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # APP_TOKEN 으로 쓸 값
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # APP_TOKEN 으로 쓸 값. 출력을 채팅·문서에 붙여 넣지 않는다
 nano .env
 ```
 
