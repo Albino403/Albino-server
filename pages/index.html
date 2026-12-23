@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  GitHub Pages 용 Swagger 문서 (#102). 서버 없이 docs/openapi.json 을 그대로 보여 준다.
+  배포: .github/workflows/pages.yml 이 main 머지 때마다 이 파일과 openapi.json 을 올린다.
+  Swagger UI 는 버전을 고정하고 integrity(SRI) 로 CDN 파일이 바뀌지 않았는지 확인한다.
+  버전을 올리면 integrity 값도 다시 계산한다:
+    curl -sL <파일 주소> | openssl dgst -sha384 -binary | openssl base64 -A
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>알비노 서버 API 문서</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+        crossorigin="anonymous">
+  <style>
+    body { margin: 0; }
+    .notice {
+      font-family: sans-serif; font-size: 14px; line-height: 1.5;
+      padding: 10px 20px; background: #fff8e1; border-bottom: 1px solid #f0d58c;
+    }
+  </style>
+</head>
+<body>
+  <p class="notice">
+    문서 보기 전용 페이지입니다. 직접 호출해 보려면 실행 중인 서버의 <code>/docs</code> 를 여세요
+    (예: <code>http://localhost:8000/docs</code>).
+    원본: <a href="https://github.com/Albino403/Albino-server">Albino403/Albino-server</a>
+  </p>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+          integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
+          crossorigin="anonymous"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "openapi.json",
+      dom_id: "#swagger-ui",
+      // 정적 페이지에는 서버가 없어 호출하면 실패한다. Try it out 을 끈다
+      supportedSubmitMethods: [],
+      deepLinking: true,
+    });
+  </script>
+</body>
+</html>
