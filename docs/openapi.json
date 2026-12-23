@@ -144,7 +144,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/translations": {
@@ -255,7 +260,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/screen-translations": {
@@ -376,7 +386,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AppToken": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/{session_id}": {
@@ -386,6 +401,11 @@
         ],
         "summary": "Delete Session",
         "operationId": "delete_session_api_v1_sessions__session_id__delete",
+        "security": [
+          {
+            "AppToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "session_id",
@@ -1653,6 +1673,14 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "AppToken": {
+        "type": "apiKey",
+        "description": "서버에 APP_TOKEN 이 설정돼 있을 때만 필요하다 (학교 서버). 시연 Mac 은 비워 둔다.",
+        "in": "header",
+        "name": "X-App-Token"
       }
     }
   }
