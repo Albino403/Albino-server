@@ -1,6 +1,7 @@
 """사용자 용어집 (#16, TRN-08). 실제 API 는 부르지 않는다."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import deepl
@@ -242,3 +243,60 @@ def test_invalid_glossary(client, glossary, status):
     res = post(client, glossary)
     assert res.status_code == status
     assert "error" in res.json()
+
+
+# ---------- 화면 번역 (#104) ----------
+
+
+def post_screen(client, png_bytes, glossary=None, source="en"):
+    data = {"frameId": "f1", "sessionId": "s1", "sourceLanguage": source, "targetLanguage": "ko"}
+    if glossary is not None:
+        data["glossary"] = glossary if isinstance(glossary, str) else json.dumps(glossary)
+    return client.post(
+        "/api/v1/screen-translations",
+        files={"image": ("f.png", png_bytes, "image/png")},
+        data=data,
+    )
+
+
+@pytest.mark.parametrize("source", ["en", "auto"])
+def test_screen_translations_applies_glossary(png_bytes, source):
+    translator = GlossaryTranslator()
+    with TestClient(create_app()) as client:
+        client.app.state.translator = translator
+        plain = post_screen(client, png_bytes, source=source).json()["blocks"]
+        text = plain[0]["text"]
+        assert plain[0]["translatedText"] == text
+        # 같은 화면이라 OCR 은 건너뛰어도 바뀐 용어집은 적용된다
+        res = post_screen(client, png_bytes, [{"source": text, "target": "용어"}], source)
+    assert res.status_code == 200
+    blocks = res.json()["blocks"]
+    assert blocks[0]["translatedText"] == "용어"
+    assert blocks[0]["cached"] is False
+    assert [b["translatedText"] for b in blocks[1:]] == [b["translatedText"] for b in plain[1:]]
+
+
+def test_screen_translations_without_glossary_is_unchanged(png_bytes):
+    translator = GlossaryTranslator()
+    with TestClient(create_app()) as client:
+        client.app.state.translator = translator
+        assert post_screen(client, png_bytes, []).status_code == 200
+    assert translator.calls[0]["glossary"] is None
+
+
+@pytest.mark.parametrize(
+    ("glossary", "status", "code"),
+    [
+        ("not json", 400, "INVALID_REQUEST"),
+        ({"source": "Potion", "target": "물약"}, 400, "INVALID_REQUEST"),
+        ([{"source": "  ", "target": "물약"}], 400, "INVALID_REQUEST"),
+        ([{"source": "x" * 101, "target": "물약"}], 413, "PAYLOAD_TOO_LARGE"),
+        ([{"source": f"w{i}", "target": "단어"} for i in range(201)], 413, "PAYLOAD_TOO_LARGE"),
+    ],
+)
+def test_screen_translations_rejects_invalid_glossary(client, png_bytes, glossary, status, code):
+    res = post_screen(client, png_bytes, glossary)
+    assert res.status_code == status
+    error = res.json()["error"]
+    assert error["code"] == code
+    assert error["message"].startswith("glossary")
