@@ -95,6 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--offline", action="store_true", help="모델을 내려받지 않고 미리 받은 것만")
     ap.add_argument("--check", action="store_true", help="점검만 하고 끝낸다")
+    ap.add_argument(
+        "--forwarded-allow-ips",
+        default=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"),
+        help="X-Forwarded-For 를 믿을 프록시 IP (쉼표로 여러 개). 학교 서버처럼 프록시 뒤에서 "
+        "실제 클라이언트 IP 로 요청 제한을 세려면 프록시 IP 를 넣는다 (#92). 기본 127.0.0.1",
+    )
     args = ap.parse_args(argv)
 
     os.chdir(ROOT)  # .env 는 현재 폴더 기준으로 읽힌다
@@ -129,7 +135,17 @@ def main(argv: list[str] | None = None) -> int:
     import uvicorn
 
     print(flush=True)  # 로그 파일로 보낼 때도 점검 결과가 먼저 남게
-    uvicorn.run("app.main:app", host=args.host, port=args.port, workers=1, log_level="info")
+    uvicorn.run(
+        "app.main:app",
+        host=args.host,
+        port=args.port,
+        workers=1,
+        log_level="info",
+        # 프록시가 넘긴 실제 IP 는 정한 프록시에서 온 것만 믿는다 (#92).
+        # 아무 데서나 믿으면 IP 를 속여 요청 제한을 피할 수 있다
+        proxy_headers=True,
+        forwarded_allow_ips=args.forwarded_allow_ips,
+    )
     return 0
 
 
