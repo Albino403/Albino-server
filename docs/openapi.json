@@ -278,7 +278,7 @@
           "screen-translations"
         ],
         "summary": "화면 번역 (OCR + 번역 한 번에)",
-        "description": "캡처 이미지에서 글자를 인식하고 바로 번역해, 원래 위치(bbox)와 함께 돌려준다.\n\n앱의 기본 흐름이다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**.\n  앱은 이 위치에 `translatedText` 를 덮어 그린다.\n- `sessionId` 를 보내면 같은 화면은 `skipped: true` 로 건너뛰고,\n  줄마다 `changed` 로 새 문장을 알려 준다.\n- 문장 하나만 번역에 실패하면 그 줄만 `translatedText: null`, `error` 에 코드 (앱은 원문 유지).\n- 계속 보내는 실시간 번역은 WebSocket `/api/v1/stream` 을 쓴다 (맨 위 설명 참고).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
+        "description": "캡처 이미지에서 글자를 인식하고 바로 번역해, 원래 위치(bbox)와 함께 돌려준다.\n\n앱의 기본 흐름이다.\n\n- bbox 는 **보낸 이미지 기준 픽셀, 원점 왼쪽 위**.\n  앱은 이 위치에 `translatedText` 를 덮어 그린다.\n- `sessionId` 를 보내면 같은 화면은 `skipped: true` 로 건너뛰고,\n  줄마다 `changed` 로 새 문장을 알려 준다.\n- 문장 하나만 번역에 실패하면 그 줄만 `translatedText: null`, `error` 에 코드 (앱은 원문 유지).\n- `glossary` 는 `/translations` 의 용어집과 같은 형식을 JSON 문자열로 보낸다.\n  source 는 대소문자를 구분한다.\n- 계속 보내는 실시간 번역은 WebSocket `/api/v1/stream` 을 쓴다 (맨 위 설명 참고).\n- 이미지는 메모리에서만 처리하고 저장하지 않는다.",
         "operationId": "screen_translations_api_v1_screen_translations_post",
         "requestBody": {
           "content": {
@@ -969,6 +969,18 @@
               }
             ],
             "title": "Minconfidence"
+          },
+          "glossary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glossary",
+            "description": "꼭 지킬 용어 JSON 문자열, 최대 200개: `[{\"source\": \"Captain\", \"target\": \"대장\"}]` (TRN-08)"
           }
         },
         "type": "object",
