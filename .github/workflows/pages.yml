@@ -1,0 +1,53 @@
+# Swagger 문서를 GitHub Pages 에 올린다 (#102).
+# main 의 docs/openapi.json 이 바뀌면 다시 올린다. openapi.json 이 최신인지는 CI 의 tests/test_openapi.py 가 확인한다.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/openapi.json
+      - pages/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+# 여러 번 머지돼도 마지막 것만 올린다. 진행 중인 배포는 끊지 않는다
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp pages/index.html _site/index.html
+          cp docs/openapi.json _site/openapi.json
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
