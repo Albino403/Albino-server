@@ -4,6 +4,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
@@ -14,6 +15,7 @@ from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
 from app.services.language import detect_language
 from app.services.ocr import OcrEngine
+from app.services.ocr.gate import OcrGate, OcrQueueTimeout
 from app.services.ocr.geometry import bbox_polygon
 from app.services.session import SessionStore
 
@@ -40,8 +42,13 @@ async def recognize_frame(
     data: bytes,
     session_id: str | None,
     min_confidence: float | None,
+    gate: OcrGate | None = None,
 ) -> FrameResult:
-    """data 는 형식·크기 검사를 마친 이미지 바이트 (read_upload 또는 check_image_bytes)."""
+    """data 는 형식·크기 검사를 마친 이미지 바이트 (read_upload 또는 check_image_bytes).
+
+    gate: OCR 차례 관리 (#106). 있으면 OCR 을 한 번에 하나만 돌리고,
+          기다린 시간도 제한 시간에 넣는다.
+    """
     digest = frame_hash(data)
     previous = sessions.get(session_id) if session_id else None
 
@@ -60,10 +67,16 @@ async def recognize_frame(
 
     decoded, decode_ms = decode_image(data)
     start = time.perf_counter()
+    timeout = settings.ocr_timeout_seconds
     try:
-        lines = await asyncio.wait_for(
-            run_in_threadpool(engine.recognize, decoded), settings.ocr_timeout_seconds
-        )
+        if gate is not None:
+            lines = await gate.run(partial(engine.recognize, decoded), timeout)
+        else:
+            lines = await asyncio.wait_for(run_in_threadpool(engine.recognize, decoded), timeout)
+    except OcrQueueTimeout as exc:
+        # 앞 OCR 이 끝나지 않아 차례가 오지 않았다. 이 프레임의 OCR 은 시작하지 않았다
+        logger.warning("ocr busy: waited %.1fs for previous OCR", timeout)
+        raise AppError(504, "TIMEOUT", f"OCR busy: waited {timeout:g}s for previous OCR") from exc
     except TimeoutError as exc:
         # 스레드 안의 OCR 은 멈출 수 없어 끝까지 돈다. 응답만 먼저 돌려준다
         logger.warning("ocr timeout after %.1fs", settings.ocr_timeout_seconds)

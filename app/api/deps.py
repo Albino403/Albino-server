@@ -11,6 +11,7 @@ from app.core.errors import AppError
 from app.services.cache import TranslationCache
 from app.services.metrics import Metrics
 from app.services.ocr import OcrEngine
+from app.services.ocr.gate import OcrGate
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
 from app.services.stt import SpeechRecognizer
@@ -21,6 +22,10 @@ from app.services.translation import Translator
 # HTTPConnection: HTTP 요청과 WebSocket 모두에서 쓸 수 있다
 def get_ocr_engine(request: HTTPConnection) -> OcrEngine:
     return request.app.state.ocr_engine
+
+
+def get_ocr_gate(request: HTTPConnection) -> OcrGate:
+    return request.app.state.ocr_gate
 
 
 def get_translator(request: HTTPConnection) -> Translator:
@@ -158,6 +163,7 @@ def require_metrics_access(request: Request, settings: SettingsDep) -> None:
 
 SessionDep = Annotated[SessionStore, Depends(get_session_store)]
 OcrDep = Annotated[OcrEngine, Depends(get_ocr_engine)]
+OcrGateDep = Annotated[OcrGate, Depends(get_ocr_gate)]
 TranslatorDep = Annotated[Translator, Depends(get_translator)]
 CacheDep = Annotated[TranslationCache, Depends(get_translation_cache)]
 SttDep = Annotated[SpeechRecognizer, Depends(get_speech_recognizer)]

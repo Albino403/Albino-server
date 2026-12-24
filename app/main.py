@@ -17,6 +17,7 @@ from app.core.errors import error_body, register_exception_handlers
 from app.services.cache import TranslationCache
 from app.services.metrics import UNMATCHED_ROUTE, Metrics
 from app.services.ocr import create_ocr_engine
+from app.services.ocr.gate import OcrGate
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
 from app.services.stt import create_speech_recognizer
@@ -70,6 +71,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.warning(warning)
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
+    # OCR 은 한 번에 하나만 (#106). 테스트가 엔진을 바꿔 끼워도 차례 관리는 그대로다
+    app.state.ocr_gate = OcrGate()
     app.state.translator = create_translator(settings)
     # Whisper 모델 로드도 수 초 걸린다
     app.state.speech_recognizer = await run_in_threadpool(create_speech_recognizer, settings)

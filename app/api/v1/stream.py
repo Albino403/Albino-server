@@ -4,6 +4,7 @@ from app.api.deps import (
     CacheDep,
     MetricsDep,
     OcrDep,
+    OcrGateDep,
     SessionDep,
     SettingsDep,
     SubtitleDep,
@@ -21,6 +22,7 @@ async def stream(
     ws: WebSocket,
     settings: SettingsDep,
     engine: OcrDep,
+    gate: OcrGateDep,
     translator: TranslatorDep,
     cache: CacheDep,
     sessions: SessionDep,
@@ -31,5 +33,7 @@ async def stream(
 
     요청 제한은 연결 단위로 센다. 프레임은 최신 것만 처리하므로 몰려도 쌓이지 않는다.
     """
-    svc = ScreenServices(settings, engine, translator, cache, sessions, subtitles, metrics)
+    svc = ScreenServices(
+        settings, engine, translator, cache, sessions, subtitles, metrics, ocr_gate=gate
+    )
     await serve_websocket(ws, StreamHandler(ws, svc))
