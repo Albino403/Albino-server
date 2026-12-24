@@ -12,6 +12,7 @@ OCR 시간은 화면 크기보다 글자 줄 수에 비례한다. 게임 메뉴(
     uv run --group ocr python scripts/ocr_load_check.py --size 2560x1600 --runs 5
     uv run --group ocr python scripts/ocr_load_check.py --compare-orientation  # 방향 판별 끔과 비교
     uv run --group ocr python scripts/ocr_load_check.py --compare-batch  # 인식 배치 1 과 6 비교
+    uv run --group ocr python scripts/ocr_load_check.py --partial 3  # 3줄만 바뀐 화면 (#111)
     uv run --group ocr python scripts/ocr_load_check.py --mkldnn both  # x86: oneDNN 비교 (#71)
 """
 
@@ -73,12 +74,15 @@ class Row:
     accuracy: float  # 정답 줄 중 그대로 읽은 비율
 
 
-def make_screen(width: int, height: int, lines: int, seed: int = 0) -> Screen:
+def make_screen(width: int, height: int, lines: int, seed: int = 0, changed: int = 0) -> Screen:
     """글자 줄이 lines 개인 합성 화면. 줄이 많으면 여러 단으로 나눈다.
 
     글자 크기는 1080p 기준 30px 를 해상도에 맞춰 키운다 (대화창·창 글자는 화면에 비례).
+    changed: 마지막 몇 줄만 다른 문장으로 바꾼 화면 (대사만 바뀐 게임 화면 흉내, #111).
+             나머지 줄은 changed=0 인 화면과 글자·위치가 같다.
     """
     rng = random.Random(seed * 1000 + lines)
+    alt = random.Random(seed * 1000 + lines + 7)
     k = height / 1080
     size = max(12, round(30 * k))
     gap = round(size * 1.5)
@@ -93,8 +97,10 @@ def make_screen(width: int, height: int, lines: int, seed: int = 0) -> Screen:
     texts: list[str] = []
     used: set[str] = set()
     for i in range(lines):
+        # 바꾸는 줄은 마지막 줄들이라 앞 줄의 문장 뽑기 순서는 changed=0 과 같다
+        pick = rng if i < lines - changed else alt
         while True:
-            text = " ".join(rng.choice(WORDS) for _ in range(rng.randint(3, 5))).capitalize()
+            text = " ".join(pick.choice(WORDS) for _ in range(pick.randint(3, 5))).capitalize()
             # 단 너비를 넘으면 줄인다 (줄끼리 겹치면 정답이 흐려진다)
             while draw.textlength(text, font=font) > column_width - margin and " " in text:
                 text = text.rsplit(" ", 1)[0]
@@ -326,6 +332,52 @@ def measure(
     return rows
 
 
+def measure_partial(
+    engine,
+    width: int,
+    height: int,
+    line_counts: Sequence[int],
+    changed: int,
+    runs: int,
+    max_area: float,
+    on_row: Callable[[Row], None] | None = None,
+) -> list[Row]:
+    """마지막 changed 줄만 바뀐 화면을 화면 전체 OCR 과 바뀐 영역만 OCR 로 잰다 (#111).
+
+    서버와 같은 순서다: 축소 이미지 비교 → 영역만 잘라 읽기 → 영역 밖 직전 문장 유지.
+    시간에는 비교 시간도 들어간다.
+    """
+    from app.services.ocr.partial import (
+        changed_regions,
+        inside_any,
+        make_thumbnail,
+        recognize_regions,
+    )
+
+    rows: list[Row] = []
+    for lines in line_counts:
+        changed_here = min(changed, lines)
+        before = make_screen(width, height, lines)
+        after = make_screen(width, height, lines, changed=changed_here)
+        previous = engine.recognize(before.image)
+        previous_thumb = make_thumbnail(before.image)
+
+        def partial_ocr(image, previous=previous, previous_thumb=previous_thumb):
+            thumb = make_thumbnail(image)
+            boxes = [line.bbox for line in previous]
+            regions = changed_regions(previous_thumb, thumb, boxes, max_area)
+            if regions is None:
+                return engine.recognize(image)
+            kept = [line for line in previous if not inside_any(line.bbox, regions)]
+            return kept + recognize_regions(engine, image, regions)
+
+        screen = Screen(lines, after.image, after.texts)
+        suffix = f"({changed_here}줄 바뀜)"
+        rows += measure(f"화면 전체 {suffix}", engine.recognize, [screen], runs, on_row)
+        rows += measure(f"바뀐 영역만 {suffix}", partial_ocr, [screen], runs, on_row)
+    return rows
+
+
 def render(
     info: dict[str, str],
     config: dict[str, str],
@@ -391,6 +443,13 @@ def main() -> None:
     )
     ap.add_argument(
         "--compare-orientation", action="store_true", help="줄 방향 판별을 끈 조건도 잰다"
+    )
+    ap.add_argument(
+        "--partial",
+        type=int,
+        default=0,
+        metavar="N",
+        help="마지막 N 줄만 바뀐 화면을 화면 전체 OCR 과 바뀐 영역만 OCR 로 비교한다 (#111)",
     )
     ap.add_argument(
         "--compare-batch",
@@ -475,6 +534,21 @@ def main() -> None:
             and rec_batch == batch
         ):
             current = got
+            if args.partial > 0:
+                print(f"[바뀐 영역만 OCR, 마지막 {args.partial}줄 바뀜]", flush=True)
+                rows += measure_partial(
+                    engine,
+                    width,
+                    height,
+                    args.lines,
+                    args.partial,
+                    args.runs,
+                    settings.ocr_partial_max_area,
+                    on_row=lambda r: print(
+                        f"  {r.label} {r.lines}줄: {r.seconds:.2f}초, 정확도 {r.accuracy:.0%}",
+                        flush=True,
+                    ),
+                )
 
     if not rows:
         sys.exit("잰 조건이 없다 (엔진을 만들지 못함)")
