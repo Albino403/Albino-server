@@ -196,6 +196,8 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 측정일 2026-12-24 · Apple M3 Pro 12코어, **배터리** · PP-OCRv6_small · `OCR_MAX_SIDE=640` · 1920×1080 합성 화면 · 3회 중앙값
 
+> 아래 표는 인식 배치 크기 6(PaddleOCR 기본, 예전 서버 동작)으로 잰 값이다. 지금 기본(1)은 2배 이상 빠르다 (아래 "인식 배치 크기").
+
 **OCR 시간은 화면 크기보다 글자 줄 수에 비례한다** (이 Mac 에서 줄당 약 0.1초).
 게임 메뉴·대화창(몇 줄)은 빠르지만, 글자가 많은 창은 몇 배 느리다. 실제 PC 끼리 테스트(친구 Windows 앱 → 이 Mac 서버)에서도
 50~61줄 창이 OCR 5.6~5.9초로 5초 제한을 넘어 504 가 났다 (#106). 아래 합성 화면 값(60줄 6.2초)과 맞는다.
@@ -225,9 +227,45 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 ```bash
 uv run --group ocr python scripts/ocr_load_check.py                        # 기본 (5·20·40·60줄, 1920x1080)
 uv run --group ocr python scripts/ocr_load_check.py --compare-orientation  # 방향 판별 끔과 비교
+uv run --group ocr python scripts/ocr_load_check.py --compare-batch        # 인식 배치 1 과 6 비교
 uv run --group ocr python scripts/ocr_load_check.py --mkldnn both          # x86: oneDNN 끔·켬 (#71)
 uv run --group ocr python scripts/ocr_load_check.py --size 2560x1600 --lines 10,30
 ```
+
+## 인식 배치 크기 (#106)
+
+측정일 2026-12-24 · Apple M3 Pro 12코어, **배터리** · PP-OCRv6_small · `OCR_MAX_SIDE=640` · 3회 중앙값
+
+OCR 시간은 거의 다 **글자 인식**에서 걸린다. 검출은 줄 수와 상관없이 약 0.12초다.
+인식 모델에 한 번에 넣는 줄 수(`text_recognition_batch_size`)를 PaddleOCR 기본 6 에서 **1** 로 바꾸면
+2배 이상 빨라지고 정확도는 같다. 그래서 서버 기본값을 `OCR_REC_BATCH_SIZE=1` 로 했다.
+
+**합성 화면 1920×1080** (`ocr_load_check.py --compare-batch --compare-orientation`)
+
+| 글자 줄 | 배치 6 (예전) | **배치 1 (기본)** | 배치 1 + 방향 판별 끔 | 정확도 (모두 같음) |
+| --- | --- | --- | --- | --- |
+| 5 | 0.69초 | **0.31초** | 0.25초 | 100% |
+| 20 | 2.30초 | **0.99초** | 0.76초 | 95% |
+| 40 | 4.52초 | **1.92초** | 1.48초 | 100% |
+| 60 | 6.42초 | **2.74초** | 2.08초 | 97% |
+
+**실제 화면 테스트 이미지 12장** (`tests/images`, 1280×720, 정답 36줄)
+
+| 조건 | 중앙값 | 최대 | 문장 완전 일치 | 문자 정확도 |
+| --- | --- | --- | --- | --- |
+| 배치 6 (예전) | 344ms | 609ms | 35/36 | 99.9% |
+| **배치 1 (기본)** | **222ms** | **277ms** | 35/36 | 99.9% |
+| 배치 1 + 방향 판별 끔 | 188ms | 234ms | 35/36 | 99.9% |
+| 배치 6, 영역 캡처 | 288ms | 518ms | 12/13 | 99.8% |
+| **배치 1, 영역 캡처** | **136ms** | **193ms** | 12/13 | 99.8% |
+
+- 3초 목표 안(OCR 2초)에 드는 줄 수가 약 17줄에서 **약 40줄**로 늘었다.
+- 배치 2·4 도 6 과 거의 같았다 (60줄 5.8·6.0초). 16·64 는 더 느리고 64 는 정확도도 떨어졌다 (60줄 9.8초, 82%).
+- `cpu_threads`(PaddleOCR 기본 10)를 1·4 로 바꿔도 같았다. Mac 에서는 oneDNN 이 없어 코어 하나로 돈다.
+- 가벼운 모델은 정확도 때문에 쓰지 않는다 (60줄, 배치 6): v6_tiny 인식 2.3초·정확도 75%, v5_mobile 인식 10.9초·73%,
+  en_PP-OCRv5_mobile 인식 10.5초·85%.
+- **x86(Windows·학교 서버)은 아직 재지 않았다.** 그 PC 에서 `--compare-batch` 로 비교하고 빠른 쪽을 `OCR_REC_BATCH_SIZE` 로 둔다.
+- 방향 판별을 끄면 약 25% 더 빨라진다. 다만 뒤집힌 글자를 못 읽으므로(OCR-08) 기본값은 그대로 둔다.
 
 ## 한계 / 다음 할 일
 
@@ -235,7 +273,7 @@ uv run --group ocr python scripts/ocr_load_check.py --size 2560x1600 --lines 10,
 - 시연 서버가 Mac 이라 Windows PC 측정은 하지 않는다 (#81). 서버를 Windows 로 옮기면 [`windows-measurement.md`](windows-measurement.md).
 - 1440p·4K 에서 640 고정은 작은 글자를 놓친다 (위 "고해상도 캡처"). `OCR_MIN_SCALE` 기본값을 팀에서 정한다 (#65).
 - 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
-- 글자가 많은 화면(40줄 이상)은 3초 목표를 못 지킨다 (위 "글자 줄 수별 OCR 시간"). 개선은 #106.
+- 글자가 아주 많은 화면(40줄 이상)은 배치 1 로도 3초 목표를 못 지킨다 (위 "인식 배치 크기"). 바뀐 부분만 OCR 등 남은 개선은 #106.
 
 ## 재현
 

@@ -11,6 +11,7 @@ OCR 시간은 화면 크기보다 글자 줄 수에 비례한다. 게임 메뉴(
     uv run --group ocr python scripts/ocr_load_check.py
     uv run --group ocr python scripts/ocr_load_check.py --size 2560x1600 --runs 5
     uv run --group ocr python scripts/ocr_load_check.py --compare-orientation  # 방향 판별 끔과 비교
+    uv run --group ocr python scripts/ocr_load_check.py --compare-batch  # 인식 배치 1 과 6 비교
     uv run --group ocr python scripts/ocr_load_check.py --mkldnn both  # x86: oneDNN 비교 (#71)
 """
 
@@ -45,6 +46,8 @@ OCR_TARGET_SECONDS = 2.0
 APP_TIMEOUT_SECONDS = APP_CLIENT_TIMEOUT_SECONDS
 # 번역 제한 (TRANSLATION_DEADLINE_SECONDS 기본값). 앱 한도에서 이만큼은 번역 몫이다
 TRANSLATION_DEADLINE_SECONDS = 1.5
+# PaddleOCR 의 인식 배치 크기 기본값. 서버 기본(1)과 비교할 때 쓴다 (#106)
+PADDLE_DEFAULT_REC_BATCH = 6
 
 # 게임 UI·대화에 나올 만한 짧은 문장 재료. 줄마다 다른 문장이 되게 섞는다
 WORDS = (
@@ -231,6 +234,11 @@ def is_x86(machine: str) -> bool:
     return machine.lower() in {"x86_64", "amd64", "i386", "i686"}
 
 
+def compare_batch(batch: int) -> int:
+    """--compare-batch 로 함께 잴 배치 크기. 서버 기본 1 이면 PaddleOCR 기본 6, 아니면 1."""
+    return 1 if batch != 1 else PADDLE_DEFAULT_REC_BATCH
+
+
 def recommendations(
     machine: str,
     power: str,
@@ -238,8 +246,12 @@ def recommendations(
     orientation: bool,
     ocr_timeout: float,
     rows: Sequence[Row],
+    batch: int | None = None,
 ) -> list[str]:
-    """측정 결과로 할 일을 고른다. rows 는 '현재 설정' 조건만."""
+    """측정 결과로 할 일을 고른다. rows 는 '현재 설정' 조건만.
+
+    batch: 현재 OCR_REC_BATCH_SIZE. --compare-batch 로 이미 비교했으면 None.
+    """
     recs: list[str] = []
     if not rows:
         return recs
@@ -269,6 +281,16 @@ def recommendations(
         recs.append(
             "--compare-orientation 으로 줄 방향 판별을 끈 속도·정확도를 비교해 본다 "
             "(끄면 뒤집힌 글자를 못 읽는다, OCR-08)."
+        )
+    if batch is not None and batch != 1:
+        recs.append(
+            f"OCR_REC_BATCH_SIZE={batch} 다. Apple Silicon 에서는 1 이 2배 이상 빨랐다. "
+            "--compare-batch 로 비교해 본다 (#106)."
+        )
+    elif batch == 1 and is_x86(machine):
+        recs.append(
+            "x86 에서 인식 배치 크기 효과는 아직 재지 않았다. "
+            "--compare-batch 로 PaddleOCR 기본(6)과 비교해 빠른 쪽을 OCR_REC_BATCH_SIZE 로 둔다."
         )
     if is_x86(machine) and not mkldnn:
         recs.append(
@@ -370,6 +392,11 @@ def main() -> None:
     ap.add_argument(
         "--compare-orientation", action="store_true", help="줄 방향 판별을 끈 조건도 잰다"
     )
+    ap.add_argument(
+        "--compare-batch",
+        action="store_true",
+        help="인식 배치 크기를 바꾼 조건도 잰다 (설정이 1 이면 6, 아니면 1)",
+    )
     bench_onednn.add_argument(ap)
     args = ap.parse_args()
 
@@ -387,14 +414,18 @@ def main() -> None:
     mkldnn_modes = bench_onednn.modes(args.mkldnn)
     if args.mkldnn == "off" and settings.ocr_enable_mkldnn:
         mkldnn_modes = [True]  # 옵션을 안 줬으면 서버 설정 그대로
-    conditions = [(settings.ocr_textline_orientation, m) for m in mkldnn_modes]
+    batch = settings.ocr_rec_batch_size
+    batches = [batch] + ([compare_batch(batch)] if args.compare_batch else [])
+    orientations = [settings.ocr_textline_orientation]
     if args.compare_orientation and settings.ocr_textline_orientation:
-        conditions += [(False, m) for m in mkldnn_modes]
+        orientations.append(False)
+    conditions = [(o, m, b) for b in batches for o in orientations for m in mkldnn_modes]
 
     config = {
         "화면": f"{width}x{height}",
         "OCR_MAX_SIDE": str(settings.ocr_max_side),
         "OCR_MIN_SCALE": f"{settings.ocr_min_scale:g}",
+        "OCR_REC_BATCH_SIZE": str(batch),
         "OCR_TIMEOUT_SECONDS": f"{settings.ocr_timeout_seconds:g}",
         "반복": f"{args.runs}회 중앙값",
     }
@@ -405,11 +436,13 @@ def main() -> None:
 
     rows: list[Row] = []
     current: list[Row] = []
-    for orientation, mkldnn in conditions:
+    for orientation, mkldnn, rec_batch in conditions:
         label = f"방향 판별 {'켬' if orientation else '끔'} · oneDNN {bench_onednn.label(mkldnn)}"
+        if args.compare_batch:
+            label += f" · 배치 {rec_batch}"
         print(f"[{label}] 엔진 준비 중…", flush=True)
 
-        def factory(orientation=orientation, mkldnn=mkldnn):
+        def factory(orientation=orientation, mkldnn=mkldnn, rec_batch=rec_batch):
             return PaddleOcrEngine(
                 det_model=settings.ocr_det_model,
                 rec_model=settings.ocr_rec_model,
@@ -417,6 +450,7 @@ def main() -> None:
                 textline_orientation=orientation,
                 enable_mkldnn=mkldnn,
                 min_scale=settings.ocr_min_scale,
+                rec_batch_size=rec_batch,
             )
 
         engine, error = bench_onednn.start(factory)
@@ -438,6 +472,7 @@ def main() -> None:
         if (
             orientation == settings.ocr_textline_orientation
             and mkldnn == settings.ocr_enable_mkldnn
+            and rec_batch == batch
         ):
             current = got
 
@@ -450,6 +485,7 @@ def main() -> None:
         settings.ocr_textline_orientation and not args.compare_orientation,
         settings.ocr_timeout_seconds,
         current or rows,
+        batch=None if args.compare_batch else batch,
     )
     print()
     print(render(info, config, rows, settings.ocr_timeout_seconds, recs))

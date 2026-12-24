@@ -1,7 +1,10 @@
-"""OCR 설정 기본값과 팩토리 연결 (#57, #71)."""
+"""OCR 설정 기본값과 팩토리 연결 (#57, #71, #106)."""
 
 import sys
 from types import ModuleType
+
+import pytest
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.services.ocr import create_ocr_engine
@@ -55,3 +58,32 @@ def test_mkldnn_off_by_default_and_passed_to_paddle(monkeypatch):
         Settings(_env_file=None, mock_mode=False, ocr_engine="paddleocr", ocr_enable_mkldnn=True)
     )
     assert captured["enable_mkldnn"] is True
+
+
+def test_rec_batch_size_defaults_to_one_and_is_passed_to_paddle(monkeypatch):
+    """인식 배치 1 이 PaddleOCR 기본 6 보다 2배 이상 빠르다 (#106). 설정값이 엔진까지 가는지."""
+    captured: dict = {}
+
+    class FakePaddleOcrEngine:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+    fake = ModuleType("app.services.ocr.paddle")
+    fake.PaddleOcrEngine = FakePaddleOcrEngine
+    monkeypatch.setitem(sys.modules, "app.services.ocr.paddle", fake)
+    monkeypatch.delenv("OCR_REC_BATCH_SIZE", raising=False)
+
+    assert Settings(_env_file=None).ocr_rec_batch_size == 1
+    create_ocr_engine(Settings(_env_file=None, mock_mode=False, ocr_engine="paddleocr"))
+    assert captured["rec_batch_size"] == 1
+
+    create_ocr_engine(
+        Settings(_env_file=None, mock_mode=False, ocr_engine="paddleocr", ocr_rec_batch_size=6)
+    )
+    assert captured["rec_batch_size"] == 6
+
+
+def test_rec_batch_size_must_be_positive(monkeypatch):
+    monkeypatch.setenv("OCR_REC_BATCH_SIZE", "0")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
