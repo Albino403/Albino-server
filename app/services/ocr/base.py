@@ -24,6 +24,8 @@ class OcrLine:
 
 
 class OcrEngine(Protocol):
+    """OCR 엔진. supports_partial = True 면 바뀐 영역만 잘라 읽는다 (#111, 없으면 False)."""
+
     name: str
 
     @property

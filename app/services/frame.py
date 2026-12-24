@@ -1,4 +1,7 @@
-"""캡처 프레임 처리: 이미지 바이트 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거."""
+"""캡처 프레임 처리: 이미지 바이트 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거.
+
+세션이 있으면 직전 프레임에서 바뀐 영역만 다시 읽고 나머지는 직전 문장을 쓴다 (#111).
+"""
 
 import asyncio
 import logging
@@ -14,9 +17,17 @@ from app.schemas.common import BBox
 from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
 from app.services.language import detect_language
-from app.services.ocr import OcrEngine
+from app.services.ocr import OcrEngine, OcrLine
 from app.services.ocr.gate import OcrGate, OcrQueueTimeout
 from app.services.ocr.geometry import bbox_polygon
+from app.services.ocr.partial import (
+    Box,
+    Thumbnail,
+    changed_regions,
+    inside_any,
+    make_thumbnail,
+    recognize_regions,
+)
 from app.services.session import SessionStore
 
 logger = logging.getLogger("albino.frame")
@@ -35,11 +46,45 @@ class FrameResult:
     previous_texts: list[str] = field(default_factory=list)
 
 
-def _timed_recognize(engine: OcrEngine, image) -> tuple[list, float]:
-    """스레드 안에서 OCR 하고 걸린 시간(초)도 돌려준다."""
+@dataclass
+class _OcrRun:
+    lines: list[OcrLine]
+    seconds: float
+    regions: list[Box] | None  # 다시 읽은 영역. None 이면 화면 전체를 읽었다
+    thumbnail: Thumbnail | None  # 다음 프레임과 비교할 축소 이미지 (바뀐 영역 OCR 을 쓸 때만)
+
+
+def _run_ocr(
+    engine: OcrEngine,
+    image,
+    previous: Thumbnail | None,
+    previous_boxes: list[Box],
+    max_area: float | None,
+) -> _OcrRun:
+    """스레드 안에서 OCR 하고 걸린 시간(초)도 돌려준다.
+
+    max_area 가 있으면 직전 축소 이미지와 비교해 바뀐 영역만 읽는다 (#111).
+    비교 시간도 ocrMs 에 든다.
+    """
     start = time.perf_counter()
-    lines = engine.recognize(image)
-    return lines, time.perf_counter() - start
+    thumbnail = regions = None
+    if max_area is not None:
+        thumbnail = make_thumbnail(image)
+        regions = changed_regions(previous, thumbnail, previous_boxes, max_area)
+    if regions is None:
+        lines = engine.recognize(image)
+    else:
+        lines = recognize_regions(engine, image, regions)
+    return _OcrRun(lines, time.perf_counter() - start, regions, thumbnail)
+
+
+def _box(block: OcrBlock) -> Box:
+    return (block.bbox.x, block.bbox.y, block.bbox.width, block.bbox.height)
+
+
+def _partial_enabled(settings: Settings, engine: OcrEngine, session_id: str | None) -> bool:
+    """세션이 있고 엔진이 지원할 때만. mock 은 고정 응답이라 쓰지 않는다 (앱 팀과의 계약)."""
+    return bool(session_id) and settings.ocr_partial and getattr(engine, "supports_partial", False)
 
 
 async def recognize_frame(
@@ -74,13 +119,20 @@ async def recognize_frame(
 
     decoded, decode_ms = decode_image(data)
     timeout = settings.ocr_timeout_seconds
+    use_partial = _partial_enabled(settings, engine, session_id)
+    work = partial(
+        _run_ocr,
+        engine,
+        decoded,
+        previous.thumbnail if previous and use_partial else None,
+        [_box(b) for b in previous.blocks] if previous and use_partial else [],
+        settings.ocr_partial_max_area if use_partial else None,
+    )
     try:
         if gate is not None:
-            lines, ocr_seconds = await gate.run(partial(_timed_recognize, engine, decoded), timeout)
+            run = await gate.run(work, timeout)
         else:
-            lines, ocr_seconds = await asyncio.wait_for(
-                run_in_threadpool(_timed_recognize, engine, decoded), timeout
-            )
+            run = await asyncio.wait_for(run_in_threadpool(work), timeout)
     except OcrQueueTimeout as exc:
         # 앞 OCR 이 끝나지 않아 차례가 오지 않았다. 이 프레임의 OCR 은 시작하지 않았다
         logger.warning("ocr busy: waited %.1fs for previous OCR", timeout)
@@ -92,14 +144,14 @@ async def recognize_frame(
             504, "TIMEOUT", f"OCR took longer than {settings.ocr_timeout_seconds}s"
         ) from exc
     # 차례를 기다린 시간은 빼고 OCR 자체 시간만 (ocrMs·메트릭). 기다린 시간은 totalMs 에 들어간다
-    ocr_ms = int(ocr_seconds * 1000)
+    ocr_ms = int(run.seconds * 1000)
 
     # OCR-04: 직전 결과에 없던 문장만 changed. 세션이 없으면 전부 새 문장
     previous_texts = previous.texts if previous else set()
     threshold = settings.ocr_min_confidence if min_confidence is None else min_confidence
-    blocks = [
+    found = [
         OcrBlock(
-            id=f"b{i}",
+            id="",
             text=line.text,
             confidence=line.confidence,
             bbox=BBox(x=line.bbox[0], y=line.bbox[1], width=line.bbox[2], height=line.bbox[3]),
@@ -108,19 +160,32 @@ async def recognize_frame(
             polygon=[list(p) for p in (line.polygon or bbox_polygon(line.bbox))],
             angle=line.angle,
         )
-        for i, line in enumerate((ln for ln in lines if ln.confidence >= threshold), start=1)
+        for line in run.lines
+        if line.confidence >= threshold
     ]
+    if run.regions is not None and previous:
+        # 다시 읽은 영역 밖의 직전 문장은 그대로 쓴다 (#111).
+        # 순서는 화면 전체 OCR 과 같게 위→아래, 왼→오
+        kept = [
+            b.model_copy(update={"changed": False})
+            for b in previous.blocks
+            if not inside_any(_box(b), run.regions)
+        ]
+        found = sorted(kept + found, key=lambda b: (b.bbox.y, b.bbox.x))
+    blocks = [b.model_copy(update={"id": f"b{i}"}) for i, b in enumerate(found, start=1)]
 
     if session_id:
         changed = sum(b.changed for b in blocks)
+        mode = "full" if run.regions is None else f"partial {len(run.regions)} regions"
         logger.info(
-            "ocr done: %d blocks, %d changed, %dms (session=%s)",
+            "ocr done: %d blocks, %d changed, %dms, %s (session=%s)",
             len(blocks),
             changed,
             ocr_ms,
+            mode,
             session_id,
         )
-        sessions.update(session_id, digest, decoded.width, decoded.height, blocks)
+        sessions.update(session_id, digest, decoded.width, decoded.height, blocks, run.thumbnail)
     current = {b.text for b in blocks}
     gone = [b.text for b in previous.blocks if b.text not in current] if previous else []
     return FrameResult(
