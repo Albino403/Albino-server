@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import ImageChops
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))  # 같은 폴더의 bench_onednn 을 가져온다
@@ -44,6 +45,16 @@ def test_screen_draws_text():
     screen = check.make_screen(1280, 720, 5)
     colors = screen.image.getcolors(maxcolors=1_000_000)
     assert len(colors) > 1  # 배경만 있는 빈 화면이 아니다
+
+
+def test_screen_with_changed_lines_differs_only_at_the_end():
+    """changed: 마지막 몇 줄만 바뀐 화면 (대사만 바뀐 게임 화면, #111)."""
+    before = check.make_screen(1920, 1080, 20)
+    after = check.make_screen(1920, 1080, 20, changed=3)
+    assert after.texts[:17] == before.texts[:17]
+    assert not set(after.texts[17:]) & set(before.texts[17:])
+    box = ImageChops.difference(before.image, after.image).getbbox()
+    assert box is not None and box[1] > 1080 * 0.6  # 아래쪽만 바뀌었다
 
 
 # ---------- 정확도·판정 ----------
@@ -153,6 +164,26 @@ def test_recommendations_batch_one_on_x86_suggests_compare():
 
 
 # ---------- 측정·출력 ----------
+
+
+def test_measure_partial_reads_less_than_full_screen():
+    from app.services.ocr import OcrLine
+
+    class Recorder:
+        def __init__(self):
+            self.sizes = []
+
+        def recognize(self, image):
+            self.sizes.append(image.size)
+            return [OcrLine("x", 0.9, (0, 0, 10, 10))]
+
+    engine = Recorder()
+    got = check.measure_partial(engine, 1280, 720, [20], changed=2, runs=1, max_area=0.4)
+    assert [r.label for r in got] == ["화면 전체 (2줄 바뀜)", "바뀐 영역만 (2줄 바뀜)"]
+    assert all(r.lines == 20 for r in got)
+    # 직전 화면 1번 + 화면 전체 1번은 전체 크기, 바뀐 영역만은 더 작은 조각
+    assert engine.sizes[:2] == [(1280, 720), (1280, 720)]
+    assert all(w * h < 1280 * 720 * 0.4 for w, h in engine.sizes[2:])
 
 
 def test_measure_uses_median_and_scores():

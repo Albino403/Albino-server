@@ -20,6 +20,8 @@ logger = logging.getLogger("albino.ocr")
 
 class PaddleOcrEngine:
     name = "paddleocr"
+    # 잘라 낸 영역만 읽어도 결과가 같다 → 바뀐 영역만 OCR 에 쓴다 (#111)
+    supports_partial = True
 
     def __init__(
         self,

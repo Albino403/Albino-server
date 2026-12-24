@@ -46,6 +46,7 @@ uv run python scripts/demo_check.py --url http://<Mac IP>:8000   # 5. 앱 PC 에
 | `OCR_ENGINE` | `paddleocr` | 기본값 그대로 |
 | `OCR_ENABLE_MKLDNN` | `false` | 기본값 그대로. Mac(Apple Silicon)은 oneDNN 을 쓰지 않는다. 서버를 x86(Windows) 으로 옮기면 켜면 실패할 수 있으니 [windows-measurement.md](windows-measurement.md) 로 먼저 확인 (#71) |
 | `OCR_REC_BATCH_SIZE` | `1` | 기본값 그대로. PaddleOCR 기본(6)보다 2배 이상 빠르다. 노트북이 바뀌면 `ocr_load_check.py --compare-batch` 로 확인 (#106) |
+| `OCR_PARTIAL` | `true` | 기본값 그대로. 바뀐 영역만 다시 OCR 한다 (#111). 결과가 이상하면 `false` 로 끄고 알려 준다 |
 | `STT_ENGINE` | `whisper` | 음성 자막을 안 쓰면 `mock` |
 
 나머지(제한 시간, 요청 제한 120회/분 등)는 기본값 그대로 둔다. `.env` 는 git 에 올라가지 않는다.

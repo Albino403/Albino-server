@@ -1,7 +1,7 @@
 """번역 세션 저장소 (서버 메모리).
 
 sessionId 별로 직전 프레임 해시와 직전 OCR 문장을 기억해서
-- 같은 프레임이면 OCR 을 건너뛰고 (OCR-05)
+- 같은 프레임이면 OCR 을 건너뛰고 (OCR-05), 다르면 바뀐 영역만 다시 읽고 (#111, 축소 흑백 이미지)
 - 직전에 없던 문장만 changed 로 표시한다 (OCR-04).
 - 세션 안에서 나온 고유명사 번역을 기억해 같은 번역을 유지한다 (TRN-07).
 마지막 요청 후 ttl 이 지나면 지운다 (NFR-07). 번역 캐시는 세션과 무관하게 유지된다.
@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from threading import Lock
 
 from app.schemas.ocr import OcrBlock
+from app.services.ocr.partial import Thumbnail
 
 # 세션당 기억할 고유명사 수 상한 (메모리·프롬프트 길이 제한)
 MAX_TERMS = 200
@@ -27,6 +28,8 @@ class SessionState:
     last_seen: float = 0.0
     # 원문 고유명사 → 번역 (처음 정해진 번역을 유지한다)
     terms: dict[str, str] = field(default_factory=dict)
+    # 직전 프레임의 축소 흑백 이미지. 바뀐 영역만 OCR 할 때 비교한다 (#111). 메모리에만 둔다
+    thumbnail: Thumbnail | None = None
 
     @property
     def texts(self) -> set[str]:
@@ -59,6 +62,7 @@ class SessionStore:
                 blocks=list(state.blocks),
                 last_seen=state.last_seen,
                 terms=dict(state.terms),
+                thumbnail=state.thumbnail,
             )
 
     def touch(self, session_id: str) -> None:
@@ -75,6 +79,7 @@ class SessionStore:
         image_width: int,
         image_height: int,
         blocks: list[OcrBlock],
+        thumbnail: Thumbnail | None = None,
     ) -> None:
         with self._lock:
             now = self._clock()
@@ -87,6 +92,7 @@ class SessionStore:
                 blocks=list(blocks),
                 last_seen=now,
                 terms=previous.terms if previous else {},
+                thumbnail=thumbnail,
             )
 
     def get_terms(self, session_id: str) -> dict[str, str]:
