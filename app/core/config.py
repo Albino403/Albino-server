@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # 글자 인식 모델에 한 번에 넣는 줄 수. PaddleOCR 기본 6 보다 1 이 2배 이상 빠르고 정확도는 같다
     # (M3 Pro, 60줄 1080p 6.3초 → 2.6초, docs/ocr-poc.md "인식 배치 크기", #106)
     ocr_rec_batch_size: int = Field(default=1, ge=1)
+    # 직전 프레임과 비교해 바뀐 영역만 다시 OCR 한다 (#111). 세션이 있을 때만, mock 은 제외.
+    # 대사 몇 줄만 바뀐 60줄 화면: 전체 2.4초 → 0.2~0.5초 (docs/ocr-poc.md "바뀐 영역만 OCR")
+    ocr_partial: bool = True
+    # 바뀐 영역이 화면의 이 비율보다 넓으면 전체 OCR (영상·스크롤·장면 전환)
+    ocr_partial_max_area: float = Field(default=0.4, gt=0, le=1)
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""
