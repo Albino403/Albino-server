@@ -142,7 +142,7 @@ OcrEngine  (services/ocr/base.py)          Translator  (services/translation/bas
 - 모든 번역은 `translate_with_cache` 를 거친다 (캐시 → 묶음 호출 → 시간 제한·재시도 → 실패 문장 분리).
 - 무거운 모델은 서버 시작 때 한 번만 읽는다 (`main.py` 의 lifespan). 실패해도 서버는 죽지 않는다.
 - `MOCK_MODE=true` 면 OCR·번역이 항상 `"Welcome, adventurer!"` → `"환영합니다, 모험가님!"` 을 돌려준다. Flutter 팀의 연동 테스트용이라 **바꾸면 앱 팀에 알린다**.
-- 최종 번역 엔진(#3)과 OCR 엔진(PaddleOCR vs Windows 내장 OCR, #67)은 아직 정하지 않았다. 어느 쪽이든 인터페이스 뒤에 붙인다.
+- 번역 엔진은 DeepL 로 정했다 (#3, #10, 2026-12-24). 최종 OCR 엔진(PaddleOCR vs Windows 내장 OCR, #67)은 아직 정하지 않았다. 어느 쪽이든 인터페이스 뒤에 붙인다.
 
 ## 6. 서버가 기억하는 것
 
@@ -214,6 +214,6 @@ DB 는 쓰지 않는다. 아래는 모두 서버 메모리에 있고 재시작�
 
 | 항목 | 정하는 곳 |
 | --- | --- |
-| 번역 엔진과 비용 모델 | #3, #10 |
+| 번역 비용 모델과 월 비용 한도 (엔진은 DeepL 로 결정) | #10 |
 | 기본 처리 흐름 (통합 / 분리 / WS), 캡처 주기, 시연 요청 제한 | #8, #10 |
 | 최종 OCR 엔진, `OCR_MIN_SCALE` 기본값 | #7, #67, #10 |
