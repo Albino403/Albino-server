@@ -12,11 +12,12 @@ from starlette.formparsers import MultiPartParser
 from app.api import metrics, pages
 from app.api.openapi_docs import DESCRIPTION, TAGS
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import APP_CLIENT_TIMEOUT_SECONDS, Settings, get_settings
 from app.core.errors import error_body, register_exception_handlers
 from app.services.cache import TranslationCache
 from app.services.metrics import UNMATCHED_ROUTE, Metrics
 from app.services.ocr import create_ocr_engine
+from app.services.ocr.gate import OcrGate
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
 from app.services.stt import create_speech_recognizer
@@ -47,11 +48,31 @@ async def check_translator(translator: object) -> None:
         logger.warning("translator check skipped: %s", type(exc).__name__)
 
 
+def time_budget_warning(settings: Settings) -> str | None:
+    """OCR 제한 + 번역 상한이 앱 한도를 넘으면 경고 문구 (#106).
+
+    넘으면 느린 화면은 서버가 끝까지 처리해도 앱이 먼저 포기해 결과가 닿지 못한다.
+    """
+    budget = settings.ocr_timeout_seconds + settings.translation_deadline_seconds
+    if budget <= APP_CLIENT_TIMEOUT_SECONDS:
+        return None
+    return (
+        f"OCR_TIMEOUT_SECONDS({settings.ocr_timeout_seconds:g}) + "
+        f"TRANSLATION_DEADLINE_SECONDS({settings.translation_deadline_seconds:g}) = {budget:g}s "
+        f"exceeds the app timeout ({APP_CLIENT_TIMEOUT_SECONDS:g}s): "
+        "slow frames will be dropped by the app"
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    if warning := time_budget_warning(settings):
+        logger.warning(warning)
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
+    # OCR 은 한 번에 하나만 (#106). 테스트가 엔진을 바꿔 끼워도 차례 관리는 그대로다
+    app.state.ocr_gate = OcrGate()
     app.state.translator = create_translator(settings)
     # Whisper 모델 로드도 수 초 걸린다
     app.state.speech_recognizer = await run_in_threadpool(create_speech_recognizer, settings)

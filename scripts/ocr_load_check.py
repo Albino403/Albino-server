@@ -36,11 +36,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import bench_onednn  # noqa: E402
 
+from app.core.config import APP_CLIENT_TIMEOUT_SECONDS  # noqa: E402
+
 LINE_COUNTS = [5, 20, 40, 60]
 # 3초(NFR-01) 중 OCR 몫. 번역(최대 1.5초, 보통 0.5초 안팎)과 네트워크·디코딩 몫으로 1초를 남긴다
 OCR_TARGET_SECONDS = 2.0
-# 앱은 12초 안에 응답이 없으면 포기한다 (Albino-client network_timeout)
-APP_TIMEOUT_SECONDS = 12.0
+# 앱은 12초 안에 응답이 없으면 포기한다 (Albino-client network_timeout, 서버 설정과 같은 값)
+APP_TIMEOUT_SECONDS = APP_CLIENT_TIMEOUT_SECONDS
 # 번역 제한 (TRANSLATION_DEADLINE_SECONDS 기본값). 앱 한도에서 이만큼은 번역 몫이다
 TRANSLATION_DEADLINE_SECONDS = 1.5
 

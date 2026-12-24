@@ -160,7 +160,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | 429 | `TOO_MANY_VIEWERS` | 낭독 페이지 세션당 동시 접속 수(`READ_MAX_VIEWERS`, 기본 100) 초과 |
 | 500 | `INTERNAL_ERROR` | 서버 내부 오류 |
 | 503 | `OCR_UNAVAILABLE` / `PROVIDER_UNAVAILABLE` | OCR 엔진·번역기 사용 불가 (번역은 0.2초 쉬고 1회 재시도 후). 화면 번역은 아래 참고 |
-| 504 | `TIMEOUT` | OCR 5초 초과, 번역 호출 1초 또는 요청 전체 번역 1.5초 초과. 화면 번역은 아래 참고 |
+| 504 | `TIMEOUT` | OCR 10초 초과(차례를 기다린 시간 포함, OCR 은 한 번에 하나만 돈다 #106), 번역 호출 1초 또는 요청 전체 번역 1.5초 초과. 화면 번역은 아래 참고 |
 
 제한 값은 `.env` 의 `RATE_LIMIT_PER_MINUTE`, `OCR_TIMEOUT_SECONDS`, `TRANSLATION_*` 로 바꿀 수 있습니다.
 

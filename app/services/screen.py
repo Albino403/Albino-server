@@ -10,6 +10,7 @@ from app.services.frame import recognize_frame
 from app.services.language import UNKNOWN
 from app.services.metrics import Metrics
 from app.services.ocr import OcrEngine
+from app.services.ocr.gate import OcrGate
 from app.services.session import SessionStore, SessionTerms
 from app.services.subtitles import SubtitleHub
 from app.services.translation import Translator
@@ -30,6 +31,7 @@ class ScreenServices:
     sessions: SessionStore
     subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
     metrics: Metrics | None = None  # 처리 시간·결과 기록 (#79)
+    ocr_gate: OcrGate | None = None  # OCR 은 한 번에 하나만 (#106)
 
 
 async def translate_screen(
@@ -46,7 +48,7 @@ async def translate_screen(
     """data 는 형식·크기 검사를 마친 이미지 바이트. 언어 검사도 호출하는 쪽에서 한다."""
     start = time.perf_counter()
     frame = await recognize_frame(
-        svc.settings, svc.engine, svc.sessions, data, session_id, min_confidence
+        svc.settings, svc.engine, svc.sessions, data, session_id, min_confidence, svc.ocr_gate
     )
     # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
     # 번역은 캐시에서 나오므로 외부 호출은 없다.

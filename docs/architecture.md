@@ -44,7 +44,7 @@
  ▼  ① 업로드 검사      5MB 초과 413, PNG·JPEG 아님 415, 열 수 없음 422          services/image.py
  ▼  ② 같은 화면인가?   이미지 해시가 직전 프레임과 같으면 OCR 생략(skipped)      services/frame.py
  ▼  ③ 디코딩 + 축소    긴 변을 640px 로 줄임 (OCR_MAX_SIDE)                     services/ocr/scaling.py
- ▼  ④ OCR             PaddleOCR 을 스레드에서 실행, 5초 넘으면 504              services/ocr/paddle.py
+ ▼  ④ OCR             PaddleOCR 을 스레드에서 한 번에 하나만 실행, 10초 넘으면 504  services/ocr/gate.py
  ▼  ⑤ 문장 묶기        같은 줄의 단어 상자를 한 문장으로 (기울기 10° 넘게 다르면 따로)  services/ocr/grouping.py
  ▼  ⑥ 좌표 복원        줄인 이미지의 좌표를 원본 크기로 (원점 왼쪽 위, 픽셀)
  ▼  ⑦ 걸러내기         신뢰도 0.5 미만 제거 (OCR_MIN_CONFIDENCE), 문장마다 언어 판별  services/language.py
@@ -117,7 +117,8 @@
 | 번역기가 느리거나 장애 | 화면 번역은 **200 유지**. OCR 결과와 캐시 번역은 그대로, 못 한 문장만 `translatedText: null` + `error` (`TIMEOUT`·`PROVIDER_UNAVAILABLE`). 앱은 그 문장의 원문을 유지 (#64) |
 | 번역 시간 제한 | 호출 1회 1초, 일시 오류면 1회 재시도, 요청 하나의 번역 전체 최대 1.5초 (`TRANSLATION_DEADLINE_SECONDS`) |
 | 한 문장 때문에 묶음 번역 실패 | 묶음을 반으로 나눠 다시 보내 실패한 문장만 골라냄 (ERR-03). 실패한 문장은 캐시하지 않음 |
-| OCR 이 오래 걸림 | 5초 넘으면 504 `TIMEOUT` (`OCR_TIMEOUT_SECONDS`) |
+| OCR 이 오래 걸림 | 10초 넘으면 504 `TIMEOUT` (`OCR_TIMEOUT_SECONDS`). 앱이 12초에 포기하므로 OCR + 번역 1.5초가 그 안에 들도록 정했다 (#106) |
+| OCR 요청이 몰림 | OCR 은 **한 번에 하나만** 돈다 (`services/ocr/gate.py`). 다음 요청은 차례를 기다리고, 기다린 시간도 제한 시간에 들어간다. 차례를 못 받으면 504 `TIMEOUT` ("OCR busy"). 시간 초과로 응답을 먼저 돌려줘도 돌던 OCR 이 끝나야 다음 차례가 시작돼 작업이 쌓이지 않는다. 같은 화면(해시 일치)은 OCR 을 건너뛰어 기다리지 않는다 (#106) |
 | 모델을 못 읽음 | 서버는 뜨고 `/health` 에 `ready: false`. 그 엔진을 쓰는 요청은 503 |
 | 요청이 너무 많음 | IP 당 분당 120회 초과 시 429 `RATE_LIMITED` (`RATE_LIMIT_PER_MINUTE`, `/health` 제외. WS 는 연결 단위로 셈) |
 | 너무 큰 요청 | 본문을 읽기 전에 `Content-Length` 로 413 (큰 업로드가 디스크 임시 파일로 넘어가지 않게) |

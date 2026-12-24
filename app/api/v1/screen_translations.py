@@ -6,6 +6,7 @@ from app.api.deps import (
     CacheDep,
     MetricsDep,
     OcrDep,
+    OcrGateDep,
     SessionDep,
     SettingsDep,
     SubtitleDep,
@@ -30,6 +31,7 @@ router = APIRouter(tags=["screen-translations"])
 async def screen_translations(
     settings: SettingsDep,
     engine: OcrDep,
+    gate: OcrGateDep,
     translator: TranslatorDep,
     cache: CacheDep,
     sessions: SessionDep,
@@ -67,7 +69,9 @@ async def screen_translations(
     validate_languages(settings, source_language, target_language)
     terms = parse_glossary(glossary)
     data = await read_upload(image, settings.max_image_bytes)
-    svc = ScreenServices(settings, engine, translator, cache, sessions, subtitles, metrics)
+    svc = ScreenServices(
+        settings, engine, translator, cache, sessions, subtitles, metrics, ocr_gate=gate
+    )
     return await translate_screen(
         svc,
         data,

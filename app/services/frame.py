@@ -4,6 +4,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
@@ -14,6 +15,7 @@ from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
 from app.services.language import detect_language
 from app.services.ocr import OcrEngine
+from app.services.ocr.gate import OcrGate, OcrQueueTimeout
 from app.services.ocr.geometry import bbox_polygon
 from app.services.session import SessionStore
 
@@ -33,6 +35,13 @@ class FrameResult:
     previous_texts: list[str] = field(default_factory=list)
 
 
+def _timed_recognize(engine: OcrEngine, image) -> tuple[list, float]:
+    """스레드 안에서 OCR 하고 걸린 시간(초)도 돌려준다."""
+    start = time.perf_counter()
+    lines = engine.recognize(image)
+    return lines, time.perf_counter() - start
+
+
 async def recognize_frame(
     settings: Settings,
     engine: OcrEngine,
@@ -40,8 +49,13 @@ async def recognize_frame(
     data: bytes,
     session_id: str | None,
     min_confidence: float | None,
+    gate: OcrGate | None = None,
 ) -> FrameResult:
-    """data 는 형식·크기 검사를 마친 이미지 바이트 (read_upload 또는 check_image_bytes)."""
+    """data 는 형식·크기 검사를 마친 이미지 바이트 (read_upload 또는 check_image_bytes).
+
+    gate: OCR 차례 관리 (#106). 있으면 OCR 을 한 번에 하나만 돌리고,
+          기다린 시간도 제한 시간에 넣는다.
+    """
     digest = frame_hash(data)
     previous = sessions.get(session_id) if session_id else None
 
@@ -59,18 +73,26 @@ async def recognize_frame(
         )
 
     decoded, decode_ms = decode_image(data)
-    start = time.perf_counter()
+    timeout = settings.ocr_timeout_seconds
     try:
-        lines = await asyncio.wait_for(
-            run_in_threadpool(engine.recognize, decoded), settings.ocr_timeout_seconds
-        )
+        if gate is not None:
+            lines, ocr_seconds = await gate.run(partial(_timed_recognize, engine, decoded), timeout)
+        else:
+            lines, ocr_seconds = await asyncio.wait_for(
+                run_in_threadpool(_timed_recognize, engine, decoded), timeout
+            )
+    except OcrQueueTimeout as exc:
+        # 앞 OCR 이 끝나지 않아 차례가 오지 않았다. 이 프레임의 OCR 은 시작하지 않았다
+        logger.warning("ocr busy: waited %.1fs for previous OCR", timeout)
+        raise AppError(504, "TIMEOUT", f"OCR busy: waited {timeout:g}s for previous OCR") from exc
     except TimeoutError as exc:
         # 스레드 안의 OCR 은 멈출 수 없어 끝까지 돈다. 응답만 먼저 돌려준다
         logger.warning("ocr timeout after %.1fs", settings.ocr_timeout_seconds)
         raise AppError(
             504, "TIMEOUT", f"OCR took longer than {settings.ocr_timeout_seconds}s"
         ) from exc
-    ocr_ms = int((time.perf_counter() - start) * 1000)
+    # 차례를 기다린 시간은 빼고 OCR 자체 시간만 (ocrMs·메트릭). 기다린 시간은 totalMs 에 들어간다
+    ocr_ms = int(ocr_seconds * 1000)
 
     # OCR-04: 직전 결과에 없던 문장만 changed. 세션이 없으면 전부 새 문장
     previous_texts = previous.texts if previous else set()

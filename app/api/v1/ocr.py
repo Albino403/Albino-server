@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, UploadFile
 
-from app.api.deps import MetricsDep, OcrDep, SessionDep, SettingsDep
+from app.api.deps import MetricsDep, OcrDep, OcrGateDep, SessionDep, SettingsDep
 from app.schemas.common import error_responses
 from app.schemas.ocr import OcrResponse, OcrTimings
 from app.services.frame import recognize_frame
@@ -20,6 +20,7 @@ router = APIRouter(tags=["ocr"])
 async def ocr(
     settings: SettingsDep,
     engine: OcrDep,
+    gate: OcrGateDep,
     sessions: SessionDep,
     metrics: MetricsDep,
     image: Annotated[UploadFile, File(description="PNG 또는 JPEG")],
@@ -38,7 +39,9 @@ async def ocr(
     - 이미지는 메모리에서만 처리하고 저장하지 않는다.
     """
     data = await read_upload(image, settings.max_image_bytes)
-    frame = await recognize_frame(settings, engine, sessions, data, session_id, min_confidence)
+    frame = await recognize_frame(
+        settings, engine, sessions, data, session_id, min_confidence, gate
+    )
     metrics.observe_frame(frame.skipped, frame.ocr_ms)
     return OcrResponse(
         frame_id=frame_id,
