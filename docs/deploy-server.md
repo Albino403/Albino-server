@@ -45,6 +45,7 @@ nano .env
 | `TRANSLATOR_PROVIDER` | `deepl` | 키가 없으면 `mock` |
 | `DEEPL_API_KEY` | 담당자가 직접 입력 | 무료 키는 끝이 `:fx` |
 | `OCR_ENABLE_MKLDNN` | `false` (기본값) | x86 CPU 에서 켜면 추론이 실패할 수 있다 (#71) |
+| `OCR_REC_BATCH_SIZE` | `1` (기본값) | x86 에서는 아직 재지 않았다. `ocr_load_check.py --compare-batch` 로 6 과 비교해 빠른 쪽을 둔다 (#106) |
 | `OVERLAY_ALLOW_REMOTE` | `false` (기본값) | 자막 주소를 외부에 열지 않는다 |
 | `ENABLE_METRICS` | `false` (기본값) | 모니터링은 노트북에서만 |
 
