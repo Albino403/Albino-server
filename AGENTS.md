@@ -40,12 +40,13 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 - Docker 는 모니터링(Prometheus·Grafana, `monitoring/`)에만 쓴다. 서버는 Docker 없이 직접 실행 (#79, 2026-12-23)
 - 이미지·오디오는 저장하지 않는다 (NFR-06)
 - OCR: PaddleOCR PP-OCRv6_small, 긴 변 640px 로 축소해서 인식 (`OCR_MAX_SIDE=640`, #57)
+- 번역 엔진: DeepL (`TRANSLATOR_PROVIDER=deepl`, #3, #10, 2026-12-24). OpenAI 어댑터는 인터페이스 뒤에 그대로 둔다
 
 ## 미정 사항 (혼자 결정하지 말 것)
 
 아래는 팀에서 정하지 않았다. 필요하면 사용자에게 묻고, 아니면 `TODO` 로 남기고 PR 에 적는다 (#10).
 
-- 번역 엔진과 비용 모델 (무료 / 구독 / 사용자 API 키), 최종 OCR 엔진 (PaddleOCR vs Windows 내장 OCR)
+- 번역 비용 모델 (무료 / 구독 / 사용자 API 키)과 월 비용 한도, 최종 OCR 엔진 (PaddleOCR vs Windows 내장 OCR)
   → 엔진은 반드시 인터페이스 뒤에 두어 어느 쪽이든 붙일 수 있게 한다.
 - 첫 지원 게임 목록, 기본 처리 흐름 (통합 `/screen-translations` vs 분리 `/ocr` → `/translations`, #8)
 
