@@ -130,6 +130,28 @@ def test_recommendations_empty():
     assert recs(data=[]) == []
 
 
+def test_compare_batch_picks_the_other_size():
+    assert check.compare_batch(1) == 6  # 서버 기본(1)이면 PaddleOCR 기본(6)과 비교
+    assert check.compare_batch(6) == 1
+    assert check.compare_batch(4) == 1
+
+
+def batch_recs(batch, machine="arm64"):
+    data = rows((5, 0.3), (20, 0.8))
+    return " ".join(check.recommendations(machine, "전원 연결", False, False, 5, data, batch=batch))
+
+
+def test_recommendations_batch_not_one_suggests_compare():
+    assert "OCR_REC_BATCH_SIZE=6" in batch_recs(6)
+    assert "--compare-batch" in batch_recs(6)
+
+
+def test_recommendations_batch_one_on_x86_suggests_compare():
+    assert "--compare-batch" in batch_recs(1, machine="x86_64")
+    assert "--compare-batch" not in batch_recs(1)  # Apple Silicon 은 이미 쟀다
+    assert "--compare-batch" not in batch_recs(None, machine="x86_64")  # 이미 비교함
+
+
 # ---------- 측정·출력 ----------
 
 
