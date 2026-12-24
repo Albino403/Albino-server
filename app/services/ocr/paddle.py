@@ -29,12 +29,14 @@ class PaddleOcrEngine:
         textline_orientation: bool = True,
         enable_mkldnn: bool = False,
         min_scale: float = 0.0,
+        rec_batch_size: int = 1,
     ) -> None:
         """max_side > 0 이면 긴 변을 max_side 로 축소해서 인식한다 (좌표는 원본 기준).
 
         textline_orientation: 글자 줄마다 0/180도 방향을 판별해 뒤집힌 글자도 읽는다 (OCR-08).
         enable_mkldnn: oneDNN CPU 가속. x86 CPU 에서 추론이 실패하는 문제가 있어 기본은 끈다 (#71).
         min_scale: 이 배율보다 작게는 줄이지 않는다. 큰 화면의 작은 글자를 지킨다 (#65). 0 = 끔.
+        rec_batch_size: 인식 모델에 한 번에 넣는 줄 수. PaddleOCR 기본(6)보다 1 이 빠르다 (#106).
         """
         from paddleocr import PaddleOCR  # 무거운 import 라 생성 시점에만
 
@@ -51,14 +53,16 @@ class PaddleOcrEngine:
             use_doc_unwarping=False,
             use_textline_orientation=textline_orientation,
             enable_mkldnn=enable_mkldnn,
+            text_recognition_batch_size=rec_batch_size,
         )
         logger.info(
-            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s, orientation=%s, mkldnn=%s)",
+            "PaddleOCR loaded (det=%s, rec=%s, max_side=%s, orientation=%s, mkldnn=%s, batch=%s)",
             det_model,
             rec_model,
             max_side,
             textline_orientation,
             enable_mkldnn,
+            rec_batch_size,
         )
 
     @property

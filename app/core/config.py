@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # PaddleOCR 의 oneDNN(MKLDNN) CPU 가속. x86 CPU 에서 paddlepaddle 3.3.1 + PP-OCRv6 조합은
     # 추론이 NotImplementedError(ConvertPirAttribute2RuntimeAttribute)로 실패해서 기본은 끈다 (#71)
     ocr_enable_mkldnn: bool = False
+    # 글자 인식 모델에 한 번에 넣는 줄 수. PaddleOCR 기본 6 보다 1 이 2배 이상 빠르고 정확도는 같다
+    # (M3 Pro, 60줄 1080p 6.3초 → 2.6초, docs/ocr-poc.md "인식 배치 크기", #106)
+    ocr_rec_batch_size: int = Field(default=1, ge=1)
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""
