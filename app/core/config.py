@@ -3,6 +3,10 @@ from functools import lru_cache
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# 앱(Albino-client)이 응답을 기다리는 최대 시간 (network_timeout).
+# 서버 쪽 제한값(OCR + 번역)은 이 안에 들어와야 결과가 앱에 닿는다 (#106)
+APP_CLIENT_TIMEOUT_SECONDS = 12.0
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -56,8 +60,11 @@ class Settings(BaseSettings):
 
     # 클라이언트 IP 당 1분에 허용할 API 요청 수, 0 이면 제한 없음 (429 RATE_LIMITED)
     rate_limit_per_minute: int = 120
-    # OCR 한 프레임 제한 시간 (504 TIMEOUT)
-    ocr_timeout_seconds: float = 5.0
+    # OCR 한 프레임 제한 시간 (504 TIMEOUT). OCR 은 한 번에 하나만 돌아서
+    # 차례를 기다린 시간도 포함한다 (#106). 글자가 많은 화면은 줄 수에 비례해 느리다
+    # (Mac 60줄 약 6초, docs/ocr-poc.md "글자 줄 수별").
+    # 10초 = 앱 한도 12초 - 번역 몫 1.5초 - 전송 여유. 넘으면 결과가 앱에 닿지 못한다
+    ocr_timeout_seconds: float = 10.0
     # 번역기 호출 1회 제한 시간. 일시 오류(503·504)는 base, base*2, ... 만큼 쉬고 재시도
     translation_timeout_seconds: float = 1.0
     translation_max_retries: int = 1

@@ -12,7 +12,7 @@ from starlette.formparsers import MultiPartParser
 from app.api import metrics, pages
 from app.api.openapi_docs import DESCRIPTION, TAGS
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import APP_CLIENT_TIMEOUT_SECONDS, Settings, get_settings
 from app.core.errors import error_body, register_exception_handlers
 from app.services.cache import TranslationCache
 from app.services.metrics import UNMATCHED_ROUTE, Metrics
@@ -47,9 +47,27 @@ async def check_translator(translator: object) -> None:
         logger.warning("translator check skipped: %s", type(exc).__name__)
 
 
+def time_budget_warning(settings: Settings) -> str | None:
+    """OCR 제한 + 번역 상한이 앱 한도를 넘으면 경고 문구 (#106).
+
+    넘으면 느린 화면은 서버가 끝까지 처리해도 앱이 먼저 포기해 결과가 닿지 못한다.
+    """
+    budget = settings.ocr_timeout_seconds + settings.translation_deadline_seconds
+    if budget <= APP_CLIENT_TIMEOUT_SECONDS:
+        return None
+    return (
+        f"OCR_TIMEOUT_SECONDS({settings.ocr_timeout_seconds:g}) + "
+        f"TRANSLATION_DEADLINE_SECONDS({settings.translation_deadline_seconds:g}) = {budget:g}s "
+        f"exceeds the app timeout ({APP_CLIENT_TIMEOUT_SECONDS:g}s): "
+        "slow frames will be dropped by the app"
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    if warning := time_budget_warning(settings):
+        logger.warning(warning)
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
     app.state.translator = create_translator(settings)
