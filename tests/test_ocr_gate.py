@@ -245,3 +245,25 @@ def test_same_frame_does_not_wait_for_busy_ocr():
     assert again.status_code == 200
     assert again.json()["skipped"] is True
     assert elapsed < 0.6  # 느린 OCR(0.8초)을 기다리지 않았다
+
+
+def test_ocr_ms_excludes_waiting_but_total_includes_it():
+    """ocrMs 는 OCR 자체 시간만. 차례를 기다린 시간은 totalMs 에 들어간다."""
+    with make_client() as client:
+        client.app.state.ocr_engine = SlowOcr(0.3)
+
+        def screen(color):
+            res = client.post(
+                f"{API}/screen-translations",
+                files={"image": ("f.png", png(color), "image/png")},
+                data={"frameId": color, "targetLanguage": "ko"},
+            )
+            assert res.status_code == 200
+            return res.json()["timings"]
+
+        with ThreadPoolExecutor(2) as pool:
+            timings = list(pool.map(screen, ["red", "blue"]))
+    later = max(timings, key=lambda t: t["totalMs"])
+    for t in timings:
+        assert 250 <= t["ocrMs"] < 500  # 0.3초 OCR, 기다린 시간은 빠진다
+    assert later["totalMs"] >= 550  # 앞 OCR(0.3초)을 기다린 시간 포함
