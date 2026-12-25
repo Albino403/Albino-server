@@ -2,6 +2,7 @@
 
     uv run --group ocr python scripts/ocr_real_benchmark.py
     uv run --group ocr python scripts/ocr_real_benchmark.py --sizes full --dump
+    uv run --group ocr python scripts/ocr_real_benchmark.py --sizes 960,1280  # 축소 크기 비교
     uv run --group ocr python scripts/ocr_real_benchmark.py --dir <다른 폴더>
     uv run --group ocr python scripts/ocr_real_benchmark.py --mkldnn both  # oneDNN 끔·켬 (#71)
 
@@ -35,8 +36,20 @@ MODELS = {
     "v6_small": ("PP-OCRv6_small_det", "PP-OCRv6_small_rec"),
     "v6_tiny": ("PP-OCRv6_tiny_det", "PP-OCRv6_tiny_rec"),
 }
-# full: 원본, half: 긴 변 640 으로 축소 (OCR_MAX_SIDE=640), region: labels 의 region 만 잘라서
+# full: 원본, half: 긴 변 640 으로 축소 (OCR_MAX_SIDE=640), region: labels 의 region 만 잘라서.
+# 숫자를 주면 그 값으로 축소한다 (예: --sizes 960,1280, OCR_MAX_SIDE 후보 비교)
 SIZES = ("full", "half", "region")
+
+
+def max_side(size: str) -> int:
+    """입력 이름 → PaddleOcrEngine 의 max_side (0 이면 축소 안 함)."""
+    if size == "half":
+        return 640
+    if size.isdigit():
+        return int(size)
+    return 0
+
+
 THRESHOLDS = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
@@ -71,6 +84,13 @@ def load_cases(folder: Path, size: str):
         yield name, label["kind"], img, label["texts"]
 
 
+def extras(scores: list) -> str:
+    """오검출 수. 그중 숫자·기호만인 것을 괄호로 (#7)."""
+    total = sum(len(s.extras) for s in scores)
+    symbols = sum(s.symbol_extras for s in scores)
+    return f"{total} ({symbols})"
+
+
 def pct(values: list[float]) -> str:
     return f"{statistics.mean(values) * 100:.1f}" if values else "-"
 
@@ -100,7 +120,7 @@ def main() -> None:
                 PaddleOcrEngine,
                 det_model=det,
                 rec_model=rec,
-                max_side=640 if size == "half" else 0,
+                max_side=max_side(size),
                 enable_mkldnn=mkldnn,
             )
         )
@@ -151,26 +171,29 @@ def main() -> None:
             f"| {statistics.median(times):.0f} | {max(times):.0f} "
             f"| {sum(s.exact for s in scores)}/{sum(s.lines for s in scores)} "
             f"| {pct([a for s in scores for a in s.char_acc])} "
-            f"| {sum(s.lines - s.found for s in scores)} | {sum(len(s.extras) for s in scores)} |"
+            f"| {sum(s.lines - s.found for s in scores)} | {extras(scores)} |"
         )
         for kind, ss in sorted(by_kind.items()):
             kind_rows.append(
                 f"| {size} | {on} | {kind} | {len(ss)} "
                 f"| {sum(s.exact for s in ss)}/{sum(s.lines for s in ss)} "
                 f"| {pct([a for s in ss for a in s.char_acc])} "
-                f"| {sum(s.lines - s.found for s in ss)} | {sum(len(s.extras) for s in ss)} |"
+                f"| {sum(s.lines - s.found for s in ss)} | {extras(ss)} |"
             )
 
     print("\n### 처리 시간·정확도\n")
     print(
         "| 입력 | oneDNN | 해상도 | 장수 | 프레임당 ms (중앙값) | 최대 ms "
-        "| 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |"
+        "| 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 (숫자·기호만) |"
     )
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     print("\n".join(speed_rows))
 
     print("\n### 종류별\n")
-    print("| 입력 | oneDNN | 종류 | 장수 | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |")
+    print(
+        "| 입력 | oneDNN | 종류 | 장수 | 문장 완전 일치 | 문자 정확도 % | 놓침 "
+        "| 오검출 (숫자·기호만) |"
+    )
     print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     print("\n".join(kind_rows))
 

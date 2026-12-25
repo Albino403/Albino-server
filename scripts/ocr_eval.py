@@ -71,6 +71,11 @@ class ImageScore:
     def char_acc(self) -> list[float]:
         return [m.similarity for m in self.matches]
 
+    @property
+    def symbol_extras(self) -> int:
+        """오검출 중 글자 없이 숫자·기호만인 것 (게임 수치·아이콘). 번역 대상이 아니라 덜 해롭다."""
+        return sum(not any(ch.isalpha() for ch in p.text) for p in self.extras)
+
 
 def score(truth: list[str], preds: list[Prediction]) -> ImageScore:
     """비슷한 쌍부터 하나씩 짝짓는다 (정답·인식 결과는 한 번씩만 쓴다)."""
