@@ -1,1 +1,255 @@
-{}
+{
+  "menu_01.png": {
+    "kind": "menu",
+    "source": "SuperTuxKart 메인 메뉴 (위키미디어 공용, CC BY-SA 4.0)",
+    "texts": [
+      "SuperTuxKart",
+      "FPS: 48/60/62 - 0 KTris, Ping: 0ms",
+      "TrainAndBus@stk",
+      "Story Mode",
+      "Singleplayer",
+      "Splitscreen Multiplayer",
+      "Online",
+      "Addons",
+      "west add-on track: Palm Mountain +++ Newest add-on kart: Penny +++ Latest post on https://blog.supe"
+    ]
+  },
+  "menu_02.jpg": {
+    "kind": "menu",
+    "source": "FreeCol 대륙 회의 화면 (위키미디어 공용, CC0)",
+    "texts": [
+      "Game View Orders Report Colopedia",
+      "Score: 1189 | Gold: 1568 | Tax: 75% | Year: Autumn 1690",
+      "Continental Congress",
+      "Recruiting",
+      "Bartolome de las Casas",
+      "1312+108/4369 (Turns: 29)",
+      "Adam Smith",
+      "Robert de La Salle",
+      "George Washington",
+      "OK"
+    ]
+  },
+  "menu_03.png": {
+    "kind": "menu",
+    "source": "Veloren 캐릭터 만들기 (위키미디어 공용, GPLv3)",
+    "texts": [
+      "Veloren Pre-Alpha-2023-02-07",
+      "Pre-Alpha-2023-02-07 (ea15cdcf)",
+      "Hair Style",
+      "Hair Color",
+      "Skin",
+      "Eye Details",
+      "Eye Color",
+      "Accessories",
+      "Beard",
+      "Link",
+      "Back",
+      "Confirm"
+    ]
+  },
+  "other_01.png": {
+    "kind": "other",
+    "source": "OpenTTD 게임 화면, 작은 픽셀 글꼴 (위키미디어 공용, GPL). 그래프 축 숫자는 정답에서 뺐다",
+    "texts": [
+      "Operating Profit Graph",
+      "Railway Construction",
+      "Road Vehicle 92",
+      "Leeds Branch",
+      "Loading / Unloading",
+      "Road Vehicle 92 (Details)",
+      "Name",
+      "Age: 26 years (45) Running Cost: £2,701/yr",
+      "Max. speed: 40 mph",
+      "Profit this year: £1,044 (last year: £5,966)",
+      "Reliability: 46% Breakdowns since last service: 2",
+      "Tatra T2 Dvojice Built: 1960 Value: £320",
+      "Capacity: 200 passengers",
+      "1 passenger from Lower Leeds",
+      "Transfer Credits: £0",
+      "Servicing interval: 50% Last service: 23rd Sep 1985",
+      "Leeds",
+      "Waiting:",
+      "1,929 passengers",
+      "274 bags of mail",
+      "Accepts: Passengers, Mail, Goods",
+      "Location",
+      "Ratings",
+      "Next hop",
+      "Rename",
+      "Leeds Central",
+      "Leeds East",
+      "Leeds (14,352)",
+      "Transfer: £17,430",
+      "Leeds Woods",
+      "Leeds Heights",
+      "Leeds South",
+      "12th May 1986",
+      "-- Baker & Co. --",
+      "£4,935,384"
+    ]
+  },
+  "other_02.png": {
+    "kind": "other",
+    "source": "Freeciv-web 브라우저 게임, 브라우저·작업 표시줄을 잘라 낸 게임 영역 1920×970 (위키미디어 공용, GPL). 화면 끝에 잘린 도시 이름은 뺐다",
+    "texts": [
+      "Map",
+      "Government",
+      "Research",
+      "Nations",
+      "Cities",
+      "Options",
+      "Manual",
+      "Asturian",
+      "3750BCE (Turn:6)",
+      "Turn Done",
+      "World map",
+      "Year: 3800 BCE",
+      "Notice: game will end at the end of this turn due to 'endturn' server setting.",
+      "Year: 3750 BCE",
+      "Game ended as the turn limit was exceeded.",
+      "The game is over...",
+      "BUDAPEST 1",
+      "SZÉKESFEHÉRVÁR 1",
+      "PRAIA 1",
+      "CIDADE VELHA 1",
+      "MALE 1",
+      "KARCHA 1",
+      "RAM ALLAH 1",
+      "TLANNA 1",
+      "TELEBEHI 1",
+      "CWATTO 1",
+      "STUTTGART 1",
+      "LUDWIGSBURG 1",
+      "SYRAKOUSAI 1",
+      "NEAPOLIS",
+      "NALLUR 1",
+      "AL-QUDS 1",
+      "DAEGU 1",
+      "KHAZARAN 1",
+      "TARSATICA 1",
+      "IADERA 1",
+      "SANDILIPAY"
+    ]
+  },
+  "other_03.jpg": {
+    "kind": "other",
+    "source": "FreeCol 식민지 화면 (위키미디어 공용, GPL). 물품 개수 숫자는 정답에서 뺐다",
+    "texts": [
+      "Game View Orders Report Colopedia",
+      "Score: 1189 | Gold: 1568 | Tax: 75% | Year: Autumn 1690",
+      "Jamestown",
+      "Rebels: 17",
+      "Population: 17",
+      "Royalists: 0",
+      "100%",
+      "Bonus: 2",
+      "0%",
+      "In port",
+      "Cargo on Wagon Train (2 left)",
+      "Unload",
+      "Load",
+      "Warehouse",
+      "Build Queue",
+      "Close"
+    ]
+  },
+  "subtitle_01.png": {
+    "kind": "subtitle",
+    "source": "Sintel 예고편 15초 + 흰 자막 합성 (Blender Foundation, CC BY 3.0)",
+    "texts": [
+      "I've been searching for him",
+      "for a very long time."
+    ],
+    "region": [
+      0,
+      800,
+      1920,
+      1060
+    ]
+  },
+  "subtitle_02.png": {
+    "kind": "subtitle",
+    "source": "Sintel 예고편 30초 + 흰 자막 합성, 밝은 하늘 (Blender Foundation, CC BY 3.0)",
+    "texts": [
+      "Get back here!"
+    ],
+    "region": [
+      0,
+      800,
+      1920,
+      1060
+    ]
+  },
+  "subtitle_03.png": {
+    "kind": "subtitle",
+    "source": "Tears of Steel 300초 + 반투명 상자 자막 합성 (Blender Foundation, CC BY 3.0)",
+    "texts": [
+      "We have to shut it down",
+      "before it reaches the city."
+    ],
+    "region": [
+      0,
+      800,
+      1920,
+      1060
+    ]
+  },
+  "subtitle_04.png": {
+    "kind": "subtitle",
+    "source": "Tears of Steel 500초 + 노란 자막 합성 (Blender Foundation, CC BY 3.0)",
+    "texts": [
+      "Is anybody out there?"
+    ],
+    "region": [
+      0,
+      800,
+      1920,
+      1060
+    ]
+  },
+  "dialog_01.png": {
+    "kind": "dialog",
+    "source": "0 A.D. 게임 화면 + 대화창 합성, 세리프 글꼴 (위키미디어 공용, CC BY-SA 3.0)",
+    "texts": [
+      "Elder Maren",
+      "The bridge collapsed last night.",
+      "We need to find another way across."
+    ],
+    "region": [
+      120,
+      750,
+      1800,
+      1020
+    ]
+  },
+  "dialog_02.png": {
+    "kind": "dialog",
+    "source": "SuperTuxKart 트랙 + 대화창 합성 (위키미디어 공용, CC BY 1.0)",
+    "texts": [
+      "Gnu",
+      "Welcome to the race! Collect gifts",
+      "to get items and stay on the track."
+    ],
+    "region": [
+      120,
+      750,
+      1800,
+      1020
+    ]
+  },
+  "dialog_03.png": {
+    "kind": "dialog",
+    "source": "SuperTuxKart 트랙 + 대화창 합성 (위키미디어 공용, CC BY 1.0)",
+    "texts": [
+      "Tutorial",
+      "Press the fire button to use your item."
+    ],
+    "region": [
+      120,
+      750,
+      1800,
+      1020
+    ]
+  }
+}
