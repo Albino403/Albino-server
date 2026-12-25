@@ -22,8 +22,10 @@ class Settings(BaseSettings):
     ocr_det_model: str = "PP-OCRv6_small_det"
     ocr_rec_model: str = "PP-OCRv6_small_rec"
     # 긴 변을 이 값(px)으로 축소해서 인식한다. 0 이면 원본 크기. 좌표는 항상 원본 기준으로 반환.
-    # 640: 1280×720 기준 0.64초 → 0.29초, 문장 36/36 → 35/36 (docs/ocr-poc.md, #57)
-    ocr_max_side: int = 640
+    # 1280: 실제 스크린샷에서 게임 메뉴 글자 96% (640 은 45%), 프레임당 약 0.7초
+    # (docs/ocr-poc.md, #7). 640 은 2배 이상 빠르지만 1080p 화면의 작은 UI 글자를 놓친다.
+    # 자막·대화창만 보낼 때는 640 도 충분하다
+    ocr_max_side: int = 1280
     # 축소 하한 배율. 0 이면 끔(긴 변을 항상 OCR_MAX_SIDE 로).
     # 0.375 면 1440p 는 960px, 4K 는 1440px 까지만 줄여서 14px 작은 UI 글자가 약 5px 로 남는다
     # (docs/ocr-poc.md "고해상도 캡처", #65)
