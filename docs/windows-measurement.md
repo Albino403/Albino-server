@@ -89,7 +89,7 @@ uv run python scripts/ocr_benchmark.py --models v6_small --sizes full,half,regio
 uv run python scripts/ocr_real_benchmark.py --dump --mkldnn both | Tee-Object results\ocr-real.txt
 ```
 
-- `full`(원본), `half`(640 축소 = 서버 기본값), `region`(영역 캡처) × oneDNN 끔·켬
+- `full`(원본), `half`(640 축소), `region`(영역 캡처) × oneDNN 끔·켬. 서버 기본값(1280)은 `--sizes 1280` 을 더해 잰다 (#7)
 - `--dump` 는 이미지마다 놓침·오인식·오검출을 보여 준다 → "오인식 사례" 표에 고른다
 - 마지막 "신뢰도 기준값" 표: **"잃은 문장" 이 0 이면서 "오검출" 이 가장 적은 값**이 `OCR_MIN_CONFIDENCE` 후보 (지금 0.5)
 
@@ -142,7 +142,7 @@ uv run python scripts/deploy_watch.py --interval 10
 
 ## 8. 결과 판단
 
-| 결과 (`half` = 640, 서버 기본값) | 다음 행동 |
+| 결과 (`half` = 640) | 다음 행동 |
 | --- | --- |
 | 1초 이하 | 그대로 진행. #67(Windows 내장 OCR)은 "필요 없음"으로 정리 |
 | 1초 초과, oneDNN 켬이 성공하고 1초 이하 | 시연 노트북 `.env` 에 `OCR_ENABLE_MKLDNN=true` |

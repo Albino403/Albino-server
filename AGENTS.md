@@ -39,7 +39,7 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 - DB 를 쓰지 않는다. 서버 상태는 모두 메모리, 재시작하면 사라져도 된다 (#10 댓글, 2026-12-22)
 - Docker 는 모니터링(Prometheus·Grafana, `monitoring/`)에만 쓴다. 서버는 Docker 없이 직접 실행 (#79, 2026-12-23)
 - 이미지·오디오는 저장하지 않는다 (NFR-06)
-- OCR: PaddleOCR PP-OCRv6_small, 긴 변 640px 로 축소해서 인식 (`OCR_MAX_SIDE=640`, #57)
+- OCR: PaddleOCR PP-OCRv6_small, 긴 변 1280px 로 축소해서 인식 (`OCR_MAX_SIDE=1280`, #7, 2026-12-26. 처음엔 640, #57)
 - 번역 엔진: DeepL (`TRANSLATOR_PROVIDER=deepl`, #3, #10, 2026-12-24). OpenAI 어댑터는 인터페이스 뒤에 그대로 둔다
 
 ## 미정 사항 (혼자 결정하지 말 것)

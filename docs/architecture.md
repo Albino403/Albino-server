@@ -44,7 +44,7 @@
  ▼  ① 업로드 검사      5MB 초과 413, PNG·JPEG 아님 415, 열 수 없음 422          services/image.py
  ▼  ② 같은 화면인가?   이미지 해시가 직전 프레임과 같으면 OCR 생략(skipped)      services/frame.py
  ▼  ②' 어디가 바뀌었나? 직전 축소 이미지와 비교해 바뀐 영역만 읽고 나머지는 직전 문장  services/ocr/partial.py
- ▼  ③ 디코딩 + 축소    긴 변을 640px 로 줄임 (OCR_MAX_SIDE)                     services/ocr/scaling.py
+ ▼  ③ 디코딩 + 축소    긴 변을 1280px 로 줄임 (OCR_MAX_SIDE)                    services/ocr/scaling.py
  ▼  ④ OCR             PaddleOCR 을 스레드에서 한 번에 하나만 실행, 10초 넘으면 504  services/ocr/gate.py
  ▼  ⑤ 문장 묶기        같은 줄의 단어 상자를 한 문장으로 (기울기 10° 넘게 다르면 따로)  services/ocr/grouping.py
  ▼  ⑥ 좌표 복원        줄인 이미지의 좌표를 원본 크기로 (원점 왼쪽 위, 픽셀)
@@ -104,7 +104,7 @@
 | 같은 화면이면 OCR 생략 (해시 비교) | 정지 화면이면 OCR 0ms | 세션(`sessionId`)이 있을 때 |
 | 바뀐 영역만 다시 OCR | 1080p 60줄 화면에서 3줄만 바뀌면 2.6초 → 0.2초. 바뀐 넓이가 40% 를 넘으면 전체 OCR (#111) | `OCR_PARTIAL=true`, `OCR_PARTIAL_MAX_AREA=0.4`, 세션이 있을 때 |
 | 인식 배치 1 | 글자 많은 화면 OCR 2배 이상 빠름 (#109) | `OCR_REC_BATCH_SIZE=1` |
-| 긴 변 640px 로 줄여서 인식 | 1280×720 에서 0.64초 → 0.29초, 문장 36/36 → 35/36 (#57) | `OCR_MAX_SIDE=640` |
+| 긴 변 1280px 로 줄여서 인식 | 실제 1080p 스크린샷에서 원본 1.4초 → 0.7초, 메뉴 글자 정확도는 원본과 같음 (96%). 640 은 0.24초지만 메뉴 45% (#7) | `OCR_MAX_SIDE=1280` |
 | 큰 화면 축소 하한 | 1440p·4K 의 작은 글자를 지킴 (대신 느려짐) | `OCR_MIN_SCALE` (기본 0 = 끔, #65) |
 | 번역 캐시 (메모리 LRU) | 한 번 번역한 문장은 바로 | `TRANSLATION_CACHE_SIZE=5000` |
 | 묶음 번역 | 여러 문장을 호출 한 번에 | |
