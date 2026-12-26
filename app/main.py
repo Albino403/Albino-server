@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -23,6 +24,7 @@ from app.services.session import SessionStore
 from app.services.stt import create_speech_recognizer
 from app.services.subtitles import SubtitleHub
 from app.services.translation import create_translator
+from app.services.translation.keepalive import keep_translator_alive
 
 logger = logging.getLogger("albino")
 
@@ -88,7 +90,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.translator.provider,
         app.state.speech_recognizer.name,
     )
-    yield
+    # 번역기 연결 유지 (#121). 서버를 끌 때 취소한다
+    keepalive = asyncio.create_task(
+        keep_translator_alive(app.state.translator, settings.translator_keepalive_seconds)
+    )
+    try:
+        yield
+    finally:
+        keepalive.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await keepalive
 
 
 def keep_uploads_in_memory(max_bytes: int) -> None:
