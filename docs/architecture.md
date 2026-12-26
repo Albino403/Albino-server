@@ -49,6 +49,7 @@
  ▼  ⑤ 문장 묶기        같은 줄의 단어 상자를 한 문장으로 (기울기 10° 넘게 다르면 따로)  services/ocr/grouping.py
  ▼  ⑥ 좌표 복원        줄인 이미지의 좌표를 원본 크기로 (원점 왼쪽 위, 픽셀)
  ▼  ⑦ 걸러내기         신뢰도 0.5 미만 제거 (OCR_MIN_CONFIDENCE), 문장마다 언어 판별  services/language.py
+ ▼  ⑦' 줄 합치기       두 줄로 나뉜 자막·대화를 블록 하나로 (OCR_MERGE_LINES, #119)  services/ocr/paragraph.py
  ▼  ⑧ 새 문장 표시     직전 프레임에 없던 문장만 changed=true, 세션에 기록      services/session.py
  ▼  ⑨ 번역            캐시에 없는 문장만 묶어서 번역기에 한 번에              services/translation/service.py
  ▼  ⑩ 응답            문장마다 원문·번역문·bbox·changed·cached·error + timings

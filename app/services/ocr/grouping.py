@@ -14,7 +14,8 @@ def _vertical_overlap(a: OcrLine, b: OcrLine) -> float:
     return max(0, overlap) / max(1, min(a.bbox[3], b.bbox[3]))
 
 
-def _merge(group: list[OcrLine]) -> OcrLine:
+def merge_group(group: list[OcrLine]) -> OcrLine:
+    """여러 결과를 하나로. 글자는 공백으로 잇고, 상자는 모두 감싸고, 신뢰도는 글자 수 가중 평균."""
     if len(group) == 1:
         return group[0]
     x0 = min(ln.bbox[0] for ln in group)
@@ -65,5 +66,5 @@ def group_lines(
         else:
             groups.append([line])
 
-    merged = [_merge(g) for g in groups]
+    merged = [merge_group(g) for g in groups]
     return sorted(merged, key=lambda ln: (ln.bbox[1], ln.bbox[0]))

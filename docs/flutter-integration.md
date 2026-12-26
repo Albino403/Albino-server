@@ -12,6 +12,7 @@ API 계약의 기준 파일은 [`openapi.json`](openapi.json) (FastAPI 가 자�
 | 접속 토큰 (#91) | 서버에 `APP_TOKEN` 이 설정돼 있으면(학교 서버 등 외부 서버) 모든 요청과 WS 연결에 `X-App-Token: <값>` 헤더를 보낸다. 없거나 틀리면 401 `UNAUTHORIZED` (WS 는 오류 메시지 후 1008). 값은 `--dart-define` 으로 넣고 로그·저장소에 남기지 않는다. 로컬 서버는 비어 있어 헤더가 없어도 된다 | ☐ |
 | 이미지 전송 | `multipart/form-data` 의 `image` 파일, PNG 또는 JPEG, 최대 5MB (`MAX_IMAGE_BYTES`) | ☐ |
 | 좌표 | 보낸 이미지 기준 픽셀, 원점 왼쪽 위, `bbox: {x, y, width, height}`. 영역 캡처면 그 영역 기준이고 화면 오프셋·DPI 는 Flutter 가 더한다 | ☐ |
+| 여러 줄 블록 | 두 줄로 나뉜 한 문장(자막·대화)은 블록 하나로 온다 (#119). `text` 는 줄을 공백으로 이은 한 문장, `bbox` 는 두 줄을 감싸는 상자. 번역문은 그 상자 안에서 줄바꿈해 그린다 (지금 `overlay_renderer.cpp` 가 그렇게 한다). 필드 변화는 없다 | ☐ |
 | 요청 짝 맞추기 | `frameId` (OCR·통합), `requestId` (번역) 를 그대로 돌려준다. 늦게 온 응답은 앱이 버린다 | ☐ |
 | 중복 화면 | `sessionId` 를 보내면 같은 이미지는 OCR 생략 (`skipped: true`). 바뀐 문장만 `changed: true` | ☐ |
 | 번역 종료 | 번역을 멈추면 WS `/stream` 에 `stop` 을 보내거나 `DELETE /sessions/{sessionId}` 를 부른다. 서버가 방송 자막을 지운다 (#61) | ☐ |

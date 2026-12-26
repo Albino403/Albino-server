@@ -50,6 +50,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 문자·좌표 인식 | 캡처 이미지에서 영어 문장, 신뢰도, 위치(bbox) 추출 | ✅ PaddleOCR 연동 ([#1](https://github.com/Albino403/Albino-server/issues/1)) |
 | 문장 단위 묶기 | 같은 줄의 단어를 하나의 문장으로 합쳐 자연스럽게 번역 | ✅ |
+| 여러 줄 문장 합치기 | 두 줄로 나뉜 자막·대화를 블록 하나로 합쳐 한 문장으로 번역 (`OCR_MERGE_LINES`, #119) | ✅ |
 | 묶음 번역 + 캐시 | 여러 문장을 한 번에 번역하고, 이미 번역한 문장은 재사용 | ✅ DeepL·OpenAI 연결 ([#4](https://github.com/Albino403/Albino-server/issues/4)), 최종 선정은 측정 후 ([#3](https://github.com/Albino403/Albino-server/issues/3)) |
 | 중복 화면 건너뛰기 | 같은 화면이 반복되면 OCR을 생략하고 새로 나온 문장만 처리 (`sessionId` 필요, 10분 미사용 시 세션 삭제) | ✅ [#5](https://github.com/Albino403/Albino-server/issues/5) |
 | 이미지·오디오 미저장 | 화면 이미지·소리는 메모리에서만 처리하고 디스크·로그에 남기지 않음 (테스트로 확인) | ✅ [#37](https://github.com/Albino403/Albino-server/issues/37) ([docs/privacy.md](docs/privacy.md)) |
