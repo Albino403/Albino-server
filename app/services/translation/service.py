@@ -25,6 +25,11 @@ class TranslatedText:
     error: str | None = None
 
 
+def has_letters(text: str) -> bool:
+    """글자(문자 체계 상관없이)가 하나라도 있으면 True. 숫자·기호·공백만이면 False (#118)."""
+    return any(ch.isalpha() for ch in text)
+
+
 # 번역기에 넘기는 문맥(TRN-04) 상한. 길면 지연·비용만 늘어서 최근 것만 쓴다
 MAX_CONTEXT_LINES = 5
 MAX_CONTEXT_CHARS = 1000
@@ -267,6 +272,8 @@ async def translate_with_cache(
 ) -> tuple[list[TranslatedText], int]:
     """캐시에 있는 문장은 재사용하고, 없는 문장만 묶어서 번역기에 보낸다.
 
+    글자 없이 숫자·기호만인 문장은 번역기에 보내지 않고 원문을 그대로 돌려준다 (#118).
+
     context(직전 문장)는 번역 품질용 참고라 캐시 키에 넣지 않는다. 같은 문장은 문맥이 달라도
     처음 번역한 결과를 재사용한다 (넣으면 대화가 이어질 때마다 캐시가 거의 안 맞는다).
 
@@ -288,6 +295,11 @@ async def translate_with_cache(
         return cache.key(text, source, target, mode, glossary_variant(glossary, text))
 
     for i, text in enumerate(texts):
+        if not has_letters(text):
+            # 게임 수치·기호("34", "£972,336", "1/3")는 번역할 게 없다. 번역기로 보내면 비용만 들고
+            # "€486.168" → "486.168 유로" 처럼 표기가 바뀐다 (#118). 원문을 그대로 돌려준다
+            results[i] = TranslatedText(text, cached=False)
+            continue
         hit = cache.get(key(text))
         if hit is not None:
             results[i] = TranslatedText(hit, cached=True)
@@ -327,11 +339,13 @@ async def translate_with_cache(
     translate_ms = int((time.perf_counter() - start) * 1000)
 
     # 문장 원문은 남기지 않는다 (화면 내용이 로그에 쌓이지 않게). 개수만 기록
+    symbol_only = sum(not has_letters(t) for t in texts)
     if texts:
         logger.info(
-            "translate: %d texts, %d cache hits, %d sent to %s, %dms",
+            "translate: %d texts, %d symbol-only, %d cache hits, %d sent to %s, %dms",
             len(texts),
-            len(texts) - sum(len(v) for v in misses.values()),
+            symbol_only,
+            len(texts) - symbol_only - sum(len(v) for v in misses.values()),
             len(misses),
             translator.provider,
             translate_ms,
