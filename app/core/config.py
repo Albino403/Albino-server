@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     # 요청 하나의 번역 전체 상한 (재시도·나눠 보내기·언어별 번역 포함, #64).
     # 3초 목표(NFR-01) = 전송 + OCR + 번역 1.5초 + 오버레이. 넘으면 남은 문장은 번역하지 않는다
     translation_deadline_seconds: float = 1.5
+    # 번역기 연결 유지 주기(초), 0 이면 끔 (#121). DeepL 은 25~30초 쉬면 연결을 끊어
+    # 다음 번역이 새 연결(약 1.1초)로 위 제한 시간을 넘긴다. 최근 5분 안에 번역했을 때만
+    # 이 주기로 사용량 조회(글자 수 안 씀)를 보내 연결을 살려 둔다
+    translator_keepalive_seconds: float = 15.0
 
     # 범위 밖 선택 기능 (AGENTS.md "범위", #66). 기본은 꺼짐, 필요할 때만 켠다.
     # 음성 자막 WS /audio-stream (#15). false 면 음성 인식 엔진(Whisper)을 만들지 않는다
