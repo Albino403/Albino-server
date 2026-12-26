@@ -25,14 +25,24 @@ MAX_ANGLE = 10.0
 _LEADING = "\"'“‘(«-–— "
 
 
-def _continues_text(upper: str, lower: str) -> bool:
-    """문장이 다음 줄로 이어지는가: 아랫줄이 소문자로 시작하거나 윗줄이 쉼표로 끝남.
+# 윗줄이 이 문자로 끝나도 문장이 이어질 수 있다 (글자 말고)
+_CONTINUING_END = ",;-–—"
 
-    메뉴("New Game" / "Continue")나 각각 끝난 두 문장("...last night." / "We need...")은
-    아랫줄이 대문자로 시작해 합치지 않는다.
+
+def _continues_text(upper: str, lower: str) -> bool:
+    """문장이 다음 줄로 이어지는가.
+
+    - 윗줄이 글자나 쉼표 등으로 끝난다. 숫자·기호로 끝나는 값("Transfer: £17,430")은
+      아래에 잘못 읽은 소문자 조각이 있어도 합치지 않는다 (실제 스크린샷에서 확인)
+    - 그리고 아랫줄이 소문자로 시작하거나 윗줄이 쉼표로 끝난다.
+      메뉴("New Game" / "Continue")나 각각 끝난 두 문장("...last night." / "We need...")은
+      아랫줄이 대문자로 시작해 합치지 않는다.
     """
+    upper = upper.rstrip()
+    if not upper or not (upper[-1].isalpha() or upper[-1] in _CONTINUING_END):
+        return False
     first = lower.lstrip(_LEADING)[:1]
-    return first.islower() or upper.rstrip().endswith(",")
+    return first.islower() or upper.endswith(",")
 
 
 def continues(upper: OcrLine, lower: OcrLine) -> bool:

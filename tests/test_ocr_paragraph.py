@@ -128,6 +128,21 @@ def test_keeps_numbers_below_label_separate():
     ]
 
 
+def test_keeps_value_line_and_lowercase_fragment_separate():
+    # 실제 스크린샷(OpenTTD)에서 숫자로 끝나는 값 아래 잘못 읽은 조각이 붙던 경우
+    assert texts([line("Transfer:£17,430", 300, 800, 300), line("ncon1%", 310, 846, 120)]) == [
+        "Transfer:£17,430",
+        "ncon1%",
+    ]
+
+
+def test_keeps_sentence_end_and_lowercase_line_separate():
+    assert texts([line("Game over.", 300, 800, 200), line("press any key", 300, 846, 260)]) == [
+        "Game over.",
+        "press any key",
+    ]
+
+
 def test_result_is_sorted_top_to_bottom():
     out = texts(
         [
