@@ -4,7 +4,6 @@ import asyncio
 import hashlib
 import json
 import logging
-import time
 from collections import OrderedDict
 
 import deepl
@@ -65,8 +64,6 @@ class DeepLTranslator:
         self.broken: str | None = None
         self._glossaries: OrderedDict[str, str] = OrderedDict()  # 지문 → DeepL glossary_id
         self._glossary_lock = asyncio.Lock()
-        # 마지막으로 번역을 요청한 시각 (time.monotonic). 연결 유지 여부를 정할 때 쓴다 (#121)
-        self.last_used: float | None = None
 
     @property
     def ready(self) -> bool:
@@ -93,8 +90,12 @@ class DeepLTranslator:
         """연결을 살려 두는 가벼운 호출 (#121). 사용량 조회라 글자 수를 쓰지 않는다.
 
         DeepL 은 25~30초 쉬면 연결을 끊고, 다음 번역은 새 연결을 맺느라 1초 넘게 걸린다.
+        실패는 그대로 올려 연결 유지 루프가 로그를 정리하게 한다. 키 오류면 ready=False.
         """
-        await self.check()
+        try:
+            await run_in_threadpool(self._client.get_usage)
+        except deepl.DeepLException as exc:
+            raise self._fail(exc) from exc
 
     async def translate(
         self,
@@ -111,7 +112,6 @@ class DeepLTranslator:
         if self.broken:
             # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
             raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {self.broken}")
-        self.last_used = time.monotonic()
         source = _SOURCE.get(source_language, source_language.upper())
         target = _TARGET.get(target_language, target_language.upper())
         extra = {}
