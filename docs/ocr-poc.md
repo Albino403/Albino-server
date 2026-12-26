@@ -4,11 +4,12 @@
 
 ## 결론
 
-- 기본값: **PP-OCRv6_small (det + rec), 긴 변 640px 로 축소해서 인식 (`OCR_MAX_SIDE=640`)** — 2026-12-22 변경 (#57)
-  - 1280×720 프레임당 중앙값 **287ms** (최대 540ms), 테스트 문장 35/36 완전 일치, 문자 정확도 99.9%
-  - 원본 크기(`OCR_MAX_SIDE=0`)는 637ms, 36/36. 속도를 우선해 축소를 기본으로 했다
+- 기본값: **PP-OCRv6_small (det + rec), 긴 변 1280px 로 축소해서 인식 (`OCR_MAX_SIDE=1280`)** — 2026-12-26 변경 (#7)
+  - 실제 스크린샷 13장(#7): 프레임당 중앙값 **737ms** (최대 2286ms), 자막·대화창 100%, 게임 메뉴 문자 정확도 95.6%
+  - 640 은 242ms 로 3배 빠르지만 메뉴 45%, 기타 게임 화면 7% 라 작은 UI 글자를 대부분 놓친다.
+    원본 크기는 1407ms 로 메뉴 정확도는 1280 과 같다 ([실제 스크린샷 재측정](#실제-스크린샷-재측정-7))
+  - 처음 기본값(2026-12-22, #57)은 640 이었다. 합성 테스트 이미지(1280×720)에서는 287ms, 35/36 이었다
   - 좌표는 축소해도 원본 프레임 기준으로 되돌려 반환한다
-  - **주의:** 1920×1080 화면은 1/3 축소라 작은 글자를 놓칠 수 있다 (아직 측정 전, #7 에서 확인)
 - 기본 모델(PP-OCRv6_medium)은 정확도는 같지만 2.4초 → 서버 기본값으로 부적합
 - 더 빨라야 하면: 영역 캡처(CAP-04) 또는 GPU. 작은 글자를 놓치면 `OCR_MAX_SIDE=0` 이나 더 큰 값으로
 - 글자 방향 판별(`OCR_TEXTLINE_ORIENTATION=true`, 기본) 을 켜면 뒤집힌·거꾸로 선 글자까지 모두 읽는다.
@@ -137,7 +138,7 @@ oneDNN 을 끈 x86 결과 (테스트 이미지 12장, 3회 중앙값):
 결론
 
 - 작은 글자는 **축소 후 약 5px 이상**이어야 읽힌다 (5.2px 4/4, 4.7px 3/4, 3.5px 이하 0/4).
-- 지금 기본값(640 고정)은 **1440p·4K 의 작은 UI 글자를 전혀 못 읽는다.** 720p 는 문제없다.
+- 640 고정(2026-12-26 전 기본값)은 **1440p·4K 의 작은 UI 글자를 전혀 못 읽는다.** 720p 는 문제없다.
 - `OCR_MIN_SCALE=0.375` 면 모든 해상도에서 작은 글자 4/4. 대신 큰 화면은 덜 줄이므로 느려진다
   (이 컨테이너에서 4K 1.1초 → 3.9초. Apple Silicon·oneDNN 사용 환경은 훨씬 빠르다).
 - 처리 시간은 컨테이너·oneDNN 꺼짐 기준이라 절대값보다 **배율 사이 비교**로 본다. 정확도는 환경과 상관없다.
@@ -163,7 +164,8 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
 
 서버를 Windows 로 옮기게 되면 그 PC 는 [`windows-measurement.md`](windows-measurement.md) 를 따른다.
 
-1. 공유받은 스크린샷을 `tests/images/real/` 에 넣는다 (`labels.json` 에 적힌 파일 이름 그대로).
+1. 공개 자료는 `uv run python scripts/fetch_real_screenshots.py` 로 받는다. 직접 캡처한 스크린샷은
+   `tests/images/real/` 에 넣고 `labels.json` 에 정답을 더한다.
 2. 실행 (Mac):
    ```bash
    uv sync --group ocr
@@ -171,26 +173,76 @@ uv run python scripts/ocr_resolution_benchmark.py --max-sides 640 --min-scale 0.
    ```
    x86(Windows·Intel·AMD) PC 에서 잴 때만 `--mkldnn both` 로 oneDNN 끔·켬을 함께 잰다 (#71).
 3. 출력 첫 줄(환경)과 표를 아래에 붙인다. 오인식 사례는 `--dump` 출력에서 골라 적는다.
-4. 서버 기본값은 `OCR_MAX_SIDE=640` (표의 half, #57). half 와 full 을 비교해 작은 글자를 놓치는지 본다.
+4. 서버 기본값은 `OCR_MAX_SIDE=1280` (#7, `--sizes 1280` 으로 잰다). half(640)·full 과 비교해 작은 글자를 놓치는지 본다.
    half 도 **1초를 넘으면** 영역 캡처 (표의 region) → GPU 순으로 줄인다 (노션 0.3).
 5. 신뢰도 기준값 표에서 "잃은 문장" 없이 "오검출"이 가장 적은 값을 `OCR_MIN_CONFIDENCE` 후보로 고른다.
 
-### 결과
+### 결과 (공개 자료 13장, 2026-12-26)
 
-<!-- TODO(#7): 측정 후 표를 채운다. scripts/ocr_real_benchmark.py 출력 그대로 붙이면 된다. -->
+측정일 2026-12-26 · Apple Silicon M3 Pro (12코어) · Darwin 25.5.0 · Python 3.11.18 · paddleocr 3.8.0 · paddlepaddle 3.3.1 ·
+PP-OCRv6_small · 인식 배치 1 · 이미지마다 3회 중앙값
 
-| PC | 환경 (스크립트 첫 줄) | 입력 | oneDNN | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mac (시연 서버) | 측정 전 | half (기본값) | 해당 없음 | | | | | | |
-| Mac (시연 서버) | 측정 전 | full | 해당 없음 | | | | | | |
+시연 게임이 아직 정해지지 않아 **공개 라이선스 자료**로 먼저 쟀다 (`scripts/fetch_real_screenshots.py` 로 다시 받을 수 있다).
 
-오인식 사례:
+- 메뉴 3장, 기타 게임 화면 3장: 오픈소스 게임 스크린샷 원본 (SuperTuxKart, FreeCol, Veloren, OpenTTD, Freeciv-web). 965×705 ~ 1920×1080
+- 자막 4장, 대화창 3장: 오픈 무비(Sintel, Tears of Steel)·게임 화면을 1920×1080 으로 맞추고 **글자를 합성**했다.
+  배경은 실제지만 글꼴이 깨끗해서 실제 게임 자막보다 쉽다.
+- 정답은 번역할 영어 문장만 적었다. 그래프 축 숫자, 물품 개수, 로고는 정답에 없어서 읽으면 오검출로 센다.
+  오검출 괄호 안은 그중 글자 없이 숫자·기호만인 것 (번역하지 않으므로 덜 해롭다).
+
+| 입력 | 서버 설정 | 프레임당 ms (중앙값) | 최대 ms | 문장 완전 일치 | 문자 정확도 % | 놓침 | 오검출 (숫자·기호만) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| half (예전 기본값) | `OCR_MAX_SIDE=640` | **242** | 833 | 21/133 | **25.3** | 97 | 19 (6) |
+| 960 | `OCR_MAX_SIDE=960` | 508 | 2147 | 61/133 | 66.2 | 40 | 42 (19) |
+| 1280 (**기본값**, 2026-12-26~) | `OCR_MAX_SIDE=1280` | 737 | 2286 | 72/133 | 74.8 | 30 | 58 (34) |
+| full | `OCR_MAX_SIDE=0` | 1407 | 2756 | 80/133 | 79.4 | 23 | 78 (40) |
+| region (대화창·자막만, 7장) | 앱의 영역 선택 | 383 | 403 | **14/14** | **100.0** | 0 | 0 (0) |
+
+종류별 문자 정확도 %:
+
+| 입력 | 자막 (4장) | 대화창 (3장) | 메뉴 (3장) | 기타 게임 화면 (3장) |
+| --- | --- | --- | --- | --- |
+| half (640) | 99.4 | 99.3 | **45.3** | **6.5** |
+| 960 | 99.4 | 84.4 | 90.4 | 53.8 |
+| 1280 | 100.0 | 100.0 | 95.6 | 63.4 |
+| full | 100.0 | 82.8 | 95.8 | 71.9 |
+| region | 100.0 | 100.0 | - | - |
+
+- **자막·대화창처럼 큰 글자는 640 축소로도 충분하다** (99% 이상). 문장 끝 마침표만 가끔 빠진다.
+- **게임 메뉴·HUD 의 작은 글자는 640 에서 대부분 사라진다.** 1920×1080 Veloren 메뉴(약 20px 글자)는 12줄을 하나도 못 읽었다.
+  합성 이미지 측정("고해상도 캡처", #65)과 같은 결과다.
+- 1280 은 메뉴 정확도가 원본과 같고(95.6 vs 95.8) 시간은 절반이다. 원본 크기는 프레임당 1.4초(최대 2.8초)라
+  번역 시간을 더하면 3초 목표(NFR-01)를 넘을 수 있다. 같은 화면이 이어지면 바뀐 영역만 OCR(#111)로 다시 빨라진다.
+- 영역 선택(대화창·자막만)은 정확도 100%, 0.4초. 자막·대화창을 번역하는 시연이면 영역 선택이 가장 낫다.
+- OpenTTD 같은 픽셀 글꼴은 원본 크기로도 72% 다. 이 엔진의 한계로 본다.
+
+오인식 사례 (괄호는 입력 크기):
 
 | 화면 종류 | 정답 | 인식 결과 | 신뢰도 | 원인 추정 |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 메뉴 (half) | Hair Style 등 12줄 | (모두 놓침) | - | 1920×1080 의 20px 글자가 640 축소로 7px |
+| 메뉴 (half) | Splitscreen Multiplayer | itscreenMultiplayer | 0.99 | 작은 글자, 띄어쓰기 사라짐 |
+| 메뉴 (full) | Continental Congress | Cantinental Cangress | 0.99 | 블랙레터(장식) 글꼴 |
+| 메뉴 (full) | Addons | (놓침, 상자 그림의 ADDONS 를 대신 읽음) | - | 아이콘 그림 속 글자 |
+| 메뉴 (full) | Game, View, Orders… 메뉴 5개 | Game View Orders Report Colopedia | 0.99 | 같은 줄 단어 묶기 (정답 기준을 한 줄로 고쳤다) |
+| 기타 (full) | Leeds Central | eeds Central | 0.98 | 픽셀 글꼴, 첫 글자 L 을 테두리로 봄 |
+| 기타 (full) | Capacity: 200 passengers | Capacity: 200passenqers | 0.92 | 픽셀 글꼴, g → q, 띄어쓰기 사라짐 |
+| 대화창 (full, 960) | Press the fire button to use your item. | (놓침) | - | 크기에 따라 갈림: 640·1280 에서는 읽음 |
+| 자막 (half) | before it reaches the city. | before it reaches the city | 1.00 | 문장 끝 마침표 빠짐 (번역에는 영향 작음) |
 
-신뢰도 기준값: 측정 전 (현재 `OCR_MIN_CONFIDENCE=0.5`)
+신뢰도 기준값 (full 기준):
+
+| 기준값 | 찾은 문장 | 기준값 때문에 잃은 문장 | 오검출 |
+| --- | --- | --- | --- |
+| 0.5 (지금) | 110/133 | 0 | 68 |
+| 0.6 | 110/133 | 0 | 65 |
+| 0.7 | 110/133 | 0 | 61 |
+| 0.8 | 107/133 | 3 | 58 |
+| 0.9 | 106/133 | 4 | 52 |
+
+- 0.7 까지는 잃는 문장 없이 오검출이 68 → 61 로 준다. 남은 오검출은 대부분 신뢰도가 높은 진짜 글자
+  (지도 위 이름, 숫자, 로고)라 기준값으로는 거의 줄지 않는다. 지금 0.5 를 바꿀 만큼의 차이는 아니다.
+- 시연 게임이 정해지면 그 게임 화면을 같은 방법으로 더해 다시 잰다.
 
 ## 글자 줄 수별 OCR 시간 (#106)
 
@@ -294,10 +346,10 @@ OCR 시간은 거의 다 **글자 인식**에서 걸린다. 검출은 줄 수와
 
 ## 한계 / 다음 할 일
 
-- 테스트 이미지가 **합성 이미지**라 실제 게임·영상보다 쉽다. 실제 스크린샷 재측정은 위 "실제 스크린샷 재측정" 절차로 진행 중 (#7).
+- 실제 스크린샷 재측정(#7)은 공개 자료 13장으로 했다. 자막·대화창은 글자를 합성해서 실제보다 쉽다. 시연 게임이 정해지면 그 화면으로 다시 잰다.
 - 시연 서버가 Mac 이라 Windows PC 측정은 하지 않는다 (#81). 서버를 Windows 로 옮기면 [`windows-measurement.md`](windows-measurement.md).
 - 1440p·4K 에서 640 고정은 작은 글자를 놓친다 (위 "고해상도 캡처"). `OCR_MIN_SCALE` 기본값을 팀에서 정한다 (#65).
-- 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 실제 스크린샷의 오인식 사례를 보고 조정한다.
+- 신뢰도 기준값(`OCR_MIN_CONFIDENCE=0.5`)은 그대로 둔다. 실제 스크린샷에서 0.7 까지 올려도 오검출이 10% 만 준다 (#7).
 - 글자가 아주 많은 화면(40줄 이상)이 **통째로 바뀌면** 배치 1 로도 3초 목표를 못 지킨다 (위 "인식 배치 크기"). 일부만 바뀌면 바뀐 영역만 OCR 로 0.2초 안팎 (#111).
 - 영상 위 자막처럼 배경이 계속 움직이는 화면은 대부분 전체 OCR 로 돌아간다. 앱의 영역 선택으로 자막 부분만 보내는 것이 낫다.
 
@@ -309,7 +361,9 @@ uv run python scripts/make_test_images.py          # 테스트 이미지 + 정�
 uv run --group ocr python scripts/ocr_benchmark.py # 전체 비교 (약 6분)
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --sizes full --verbose
 uv run --group ocr python scripts/ocr_rotation_benchmark.py  # 기울어진·뒤집힌 글자 (약 1분)
+uv run python scripts/fetch_real_screenshots.py  # 공개 라이선스 실제 스크린샷 받기 (#7)
 uv run --group ocr python scripts/ocr_real_benchmark.py --dump  # 실제 스크린샷 (tests/images/real/)
+uv run --group ocr python scripts/ocr_real_benchmark.py --sizes 960,1280  # 축소 크기 비교
 uv run --group ocr python scripts/ocr_benchmark.py --models v6_small --mkldnn both  # oneDNN 끔·켬 (x86)
 uv run --group ocr python scripts/ocr_load_check.py  # 글자 줄 수별 시간·3초 판정 (시연 노트북 점검)
 uv run --group ocr python scripts/ocr_load_check.py --partial 3  # 3줄만 바뀐 화면: 바뀐 영역만 OCR (#111)

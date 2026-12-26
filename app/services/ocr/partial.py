@@ -18,7 +18,8 @@ from app.services.ocr.base import OcrEngine, OcrLine
 
 Box = tuple[int, int, int, int]  # (x, y, width, height), 원본 프레임 기준
 
-# 비교용 축소 이미지의 긴 변. OCR 도 긴 변 640 으로 줄여 읽으므로(OCR_MAX_SIDE) 같은 해상도로 본다
+# 비교용 축소 이미지의 긴 변. 바뀐 곳만 찾으면 되므로 OCR(OCR_MAX_SIDE, 기본 1280)보다 작게 본다.
+# 1080p 에서 1/3 이라 작은 글자 한 자가 바뀌어도 몇 픽셀 차이로 잡힌다 (tests/test_partial_ocr.py)
 THUMB_SIDE = 640
 # 축소 흑백 이미지에서 밝기가 이만큼 넘게 다르면 바뀐 픽셀 (압축 잡음은 넘지 않게)
 PIXEL_THRESHOLD = 24

@@ -70,16 +70,16 @@ sequenceDiagram
 
 ## OCR 성능
 
-PP-OCRv6 small 모델로 화면을 긴 변 640px 로 줄여 인식합니다 (`OCR_MAX_SIDE=640`, 좌표는 원본 기준).
-1280×720 화면 한 장을 **CPU만으로 약 0.29초**에 처리하고, 게임 메뉴·간판·대화창·자막 테스트 이미지 12장의 문장 36개 중 35개를 정확히 인식했습니다 (Apple Silicon Mac).
-줄이지 않으면 0.64초, 36개 모두 인식합니다.
-1440p·4K 화면은 640px 로 줄이면 14~20px 작은 UI 글자를 놓쳐서, `OCR_MIN_SCALE=0.375` 로 덜 줄이는 옵션이 있습니다 (기본 꺼짐, [#65](https://github.com/Albino403/Albino-server/issues/65)).
+PP-OCRv6 small 모델로 화면을 긴 변 1280px 로 줄여 인식합니다 (`OCR_MAX_SIDE=1280`, 좌표는 원본 기준).
+실제 게임·영상 스크린샷 13장에서 자막·대화창은 100%, 게임 메뉴는 문자 96% 를 읽고, 화면 한 장에 **CPU만으로 약 0.7초**입니다 (Apple Silicon Mac, [#7](https://github.com/Albino403/Albino-server/issues/7)).
+640px 로 줄이면 0.24초로 빠르지만, 1080p 화면의 작은 메뉴 글자를 대부분 놓칩니다 (메뉴 45%). 자막·대화창만 보낼 때는 640 도 충분합니다.
+1440p·4K 화면은 `OCR_MIN_SCALE=0.375` 로 덜 줄이는 옵션이 있습니다 (기본 꺼짐, [#65](https://github.com/Albino403/Albino-server/issues/65)).
 
 | 모델 | 처리 시간 | 정확도 |
 | --- | --- | --- |
 | PP-OCRv6 medium (기본 모델) | 2.4초 | 36/36 |
 | PP-OCRv6 small, 원본 크기 | 0.64초 | 36/36 |
-| **PP-OCRv6 small, 640 축소 (사용)** | **0.29초** | **35/36** |
+| PP-OCRv6 small, 640 축소 (#57 ~ #7 기본값) | 0.29초 | 35/36 |
 | PP-OCRv6 tiny | 0.29초 | 35/36 |
 
 자세한 측정 방법과 결과: [docs/ocr-poc.md](docs/ocr-poc.md). 시연 서버는 이 Mac 에서 돌린다 (#81). 서버를 Windows 로 옮길 때의 측정 절차: [docs/windows-measurement.md](docs/windows-measurement.md)
@@ -180,7 +180,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | 단계 | 몫 |
 | --- | --- |
 | 캡처·인코딩·전송 (앱 ↔ 서버) | 약 0.3~0.5초 |
-| OCR (긴 변 640px) | 약 0.3~0.8초 |
+| OCR (긴 변 1280px) | 약 0.5~1.5초 (같은 화면이 이어지면 바뀐 영역만 0.2초 안팎) |
 | 번역 (최악) | 1.5초 |
 | 오버레이 그리기·여유 | 약 0.2~0.4초 |
 

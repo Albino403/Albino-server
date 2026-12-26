@@ -45,6 +45,7 @@ uv run python scripts/demo_check.py --url http://<Mac IP>:8000   # 5. 앱 PC 에
 | `DEEPL_API_KEY` / `OPENAI_API_KEY` | 담당자가 직접 입력 | **채팅·문서·커밋에 붙여 넣지 않는다** |
 | `OCR_ENGINE` | `paddleocr` | 기본값 그대로 |
 | `OCR_ENABLE_MKLDNN` | `false` | 기본값 그대로. Mac(Apple Silicon)은 oneDNN 을 쓰지 않는다. 서버를 x86(Windows) 으로 옮기면 켜면 실패할 수 있으니 [windows-measurement.md](windows-measurement.md) 로 먼저 확인 (#71) |
+| `OCR_MAX_SIDE` | `1280` | 기본값 그대로. 게임 메뉴의 작은 글자까지 읽는다. 자막·대화창만 번역하는데 느리면 `640` (2배 빠름, #7) |
 | `OCR_REC_BATCH_SIZE` | `1` | 기본값 그대로. PaddleOCR 기본(6)보다 2배 이상 빠르다. 노트북이 바뀌면 `ocr_load_check.py --compare-batch` 로 확인 (#106) |
 | `OCR_PARTIAL` | `true` | 기본값 그대로. 바뀐 영역만 다시 OCR 한다 (#111). 결과가 이상하면 `false` 로 끄고 알려 준다 |
 | `STT_ENGINE` | `whisper` | 음성 자막을 안 쓰면 `mock` |

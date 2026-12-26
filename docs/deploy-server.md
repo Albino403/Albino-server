@@ -45,6 +45,7 @@ nano .env
 | `TRANSLATOR_PROVIDER` | `deepl` | 키가 없으면 `mock` |
 | `DEEPL_API_KEY` | 담당자가 직접 입력 | 무료 키는 끝이 `:fx` |
 | `OCR_ENABLE_MKLDNN` | `false` (기본값) | x86 CPU 에서 켜면 추론이 실패할 수 있다 (#71) |
+| `OCR_MAX_SIDE` | `1280` (기본값) | 2 vCPU 에서 3초를 넘으면 `640` 으로 줄인다 (작은 메뉴 글자는 놓침, #7, #110) |
 | `OCR_REC_BATCH_SIZE` | `1` (기본값) | x86 에서는 아직 재지 않았다. `ocr_load_check.py --compare-batch` 로 6 과 비교해 빠른 쪽을 둔다 (#106) |
 | `OVERLAY_ALLOW_REMOTE` | `false` (기본값) | 자막 주소를 외부에 열지 않는다 |
 | `ENABLE_METRICS` | `false` (기본값) | 모니터링은 노트북에서만 |
@@ -108,6 +109,7 @@ uv run python scripts/latency_probe.py --url https://<학교 서버 주소> --fo
 
 | 측정 | 중앙값 | p90 | 3초 초과 |
 | --- | --- | --- | --- |
+| OCR 1280px (서버 안, 기본값) | TODO | TODO | - |
 | OCR 640px (서버 안) | TODO | TODO | - |
 | 앱 PC → 학교 서버 왕복 (`latency_probe`) | TODO | TODO | TODO |
 

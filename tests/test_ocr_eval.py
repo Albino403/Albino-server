@@ -44,6 +44,14 @@ def test_score_counts_missed_and_extras():
     assert [p.text for p in s.extras] == ["~~"]
 
 
+def test_symbol_extras_counts_only_text_without_letters():
+    s = ocr_eval.score(
+        ["Start"], [P("Start", 0.9), P("£4,935", 0.9), P("+0+", 0.7), P("Gold", 0.9)]
+    )
+    assert len(s.extras) == 3
+    assert s.symbol_extras == 2  # 숫자·기호만: "£4,935", "+0+"
+
+
 def test_each_prediction_is_used_once():
     s = ocr_eval.score(["Start", "Start"], [P("Start", 0.9)])
     assert s.found == 1

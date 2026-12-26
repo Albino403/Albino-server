@@ -10,9 +10,10 @@ from app.core.config import Settings
 from app.services.ocr import create_ocr_engine
 
 
-def test_default_max_side_is_640(monkeypatch):
+def test_default_max_side_is_1280(monkeypatch):
+    """실제 스크린샷에서 게임 메뉴의 작은 글자를 읽으려고 1280 으로 올렸다 (#7)."""
     monkeypatch.delenv("OCR_MAX_SIDE", raising=False)
-    assert Settings(_env_file=None).ocr_max_side == 640
+    assert Settings(_env_file=None).ocr_max_side == 1280
 
 
 def test_factory_passes_max_side_to_paddle(monkeypatch):
@@ -29,7 +30,7 @@ def test_factory_passes_max_side_to_paddle(monkeypatch):
     monkeypatch.delenv("OCR_MAX_SIDE", raising=False)
 
     create_ocr_engine(Settings(_env_file=None, mock_mode=False, ocr_engine="paddleocr"))
-    assert captured["max_side"] == 640
+    assert captured["max_side"] == 1280
 
     create_ocr_engine(
         Settings(_env_file=None, mock_mode=False, ocr_engine="paddleocr", ocr_max_side=0)
