@@ -41,6 +41,8 @@ AI 코딩 에이전트(Claude Code, Codex, Cursor 등)와 사람이 함께 따�
 - 이미지·오디오는 저장하지 않는다 (NFR-06)
 - OCR: PaddleOCR PP-OCRv6_small, 긴 변 1280px 로 축소해서 인식 (`OCR_MAX_SIDE=1280`, #7, 2026-12-26. 처음엔 640, #57)
 - 번역 엔진: DeepL (`TRANSLATOR_PROVIDER=deepl`, #3, #10, 2026-12-24). OpenAI 어댑터는 인터페이스 뒤에 그대로 둔다
+- 번역 `mode` 기본값: `general` 유지. 앱이 사용자가 고른 분야(일반·게임·교육)를 `mode` 로 보낸다 (#117, 2026-12-27).
+  game 은 게임 UI 단어를 고치지만(OK → 확인, Orders → 명령) 나빠지는 단어도 있다(Report → 신고)
 
 ## 미정 사항 (혼자 결정하지 말 것)
 

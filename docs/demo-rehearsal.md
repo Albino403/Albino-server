@@ -99,6 +99,10 @@ uv run python scripts/translation_review.py --url http://localhost:8000   # 실�
 | Transfer Credits: £0 | 이수 학점: £0 | 이수 학점: £0 (틀림, 게임에서는 "환승 수익") |
 | Report | 보고서 | 신고 (나빠짐) |
 
+→ 서버 기본값은 `general` 로 유지한다 (#117, 2026-12-27). 앱(Albino-client)이 이미 설정의 분야(일반·게임·교육,
+기본 일반)를 `mode` 로 보내므로, 게임 화면은 앱에서 "게임" 을 고르면 된다. 둘 다 틀리는 단어(Turn Done 등)는
+앱의 사용자 용어집(TRN-08, `glossary`)으로 고칠 수 있다.
+
 - **두 줄 자막은 줄마다 따로 번역된다.** "I've been searching for him" / "for a very long time." →
   "나는 그를 찾아 헤매고 있다" / "아주 오랫동안." 뜻은 통하지만 한 문장으로 번역하는 것보다 어색하다.
   → #119 에서 이어지는 줄을 블록 하나로 합치게 고쳤다 (아래 "두 줄 문장 합치기").
