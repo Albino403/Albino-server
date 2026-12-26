@@ -44,7 +44,10 @@ async def keep_translator_alive(
         await asyncio.sleep(interval)
         if not is_active(getattr(translator, "last_used", None), started, clock(), window):
             continue
+        # asyncio.wait_for 는 3.11 에서 호출이 끝나는 순간 들어온 취소를 삼킬 수 있어
+        # (서버 종료가 멈춤) asyncio.timeout 을 쓴다
         try:
-            await asyncio.wait_for(ping(), timeout=PING_TIMEOUT_SECONDS)
+            async with asyncio.timeout(PING_TIMEOUT_SECONDS):
+                await ping()
         except Exception as exc:  # noqa: BLE001 - 연결 유지 실패는 로그만 남기고 계속
             logger.warning("translator keep-alive failed: %s", type(exc).__name__)
