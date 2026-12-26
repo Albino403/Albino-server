@@ -1,4 +1,5 @@
-"""캡처 프레임 처리: 이미지 바이트 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거.
+"""캡처 프레임 처리: 이미지 바이트 → (같은 프레임이면 생략) → 디코딩 → OCR → 저신뢰 제거
+→ 이어지는 줄 합치기 (#119).
 
 세션이 있으면 직전 프레임에서 바뀐 영역만 다시 읽고 나머지는 직전 문장을 쓴다 (#111).
 """
@@ -20,6 +21,7 @@ from app.services.language import detect_language
 from app.services.ocr import OcrEngine, OcrLine
 from app.services.ocr.gate import OcrGate, OcrQueueTimeout
 from app.services.ocr.geometry import bbox_polygon
+from app.services.ocr.paragraph import merge_continued_lines
 from app.services.ocr.partial import (
     Box,
     Thumbnail,
@@ -149,6 +151,11 @@ async def recognize_frame(
     # OCR-04: 직전 결과에 없던 문장만 changed. 세션이 없으면 전부 새 문장
     previous_texts = previous.texts if previous else set()
     threshold = settings.ocr_min_confidence if min_confidence is None else min_confidence
+    lines = [line for line in run.lines if line.confidence >= threshold]
+    if settings.ocr_merge_lines:
+        # 두 줄로 나뉜 자막·대화는 한 문장으로 번역하도록 블록 하나로 (#119).
+        # 저신뢰 줄을 뺀 뒤에 합쳐, 잘못 읽은 줄이 문장에 섞이지 않게 한다
+        lines = merge_continued_lines(lines)
     found = [
         OcrBlock(
             id="",
@@ -160,8 +167,7 @@ async def recognize_frame(
             polygon=[list(p) for p in (line.polygon or bbox_polygon(line.bbox))],
             angle=line.angle,
         )
-        for line in run.lines
-        if line.confidence >= threshold
+        for line in lines
     ]
     if run.regions is not None and previous:
         # 다시 읽은 영역 밖의 직전 문장은 그대로 쓴다 (#111).
