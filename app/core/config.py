@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     ocr_partial: bool = True
     # 바뀐 영역이 화면의 이 비율보다 넓으면 전체 OCR (영상·스크롤·장면 전환)
     ocr_partial_max_area: float = Field(default=0.4, gt=0, le=1)
+    # 두 줄로 나뉜 자막·대화를 블록 하나로 합쳐 한 문장으로 번역한다 (#119).
+    # 위아래로 붙고 크기·정렬이 맞고, 아랫줄이 소문자로 시작하거나 윗줄이 쉼표로 끝날 때만.
+    # 합친 블록의 bbox 는 두 줄을 감싸는 상자 (앱이 그 안에서 줄바꿈해 그린다)
+    ocr_merge_lines: bool = True
     # mock | deepl | openai
     translator_provider: str = "mock"
     deepl_api_key: str = ""
