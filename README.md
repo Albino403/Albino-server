@@ -176,8 +176,8 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 
 번역 시간은 3초 목표(NFR-01)에 맞춰 묶여 있습니다. 호출 1회 `TRANSLATION_TIMEOUT_SECONDS=1`, 재시도
 `TRANSLATION_MAX_RETRIES=1`, 요청 하나의 번역 전체(재시도·나눠 보내기 포함) `TRANSLATION_DEADLINE_SECONDS=1.5`.
-DeepL 은 25~30초 쉬면 연결을 끊어 다음 번역이 1초를 넘기므로, 최근에 번역했으면 15초마다
-사용량 조회(글자 수 안 씀)로 연결을 살려 둡니다 (`TRANSLATOR_KEEPALIVE_SECONDS=15`, 0 이면 끔, #121).
+DeepL 은 25~30초 쉬면 연결을 끊어 다음 번역이 1초를 넘기므로, 서버가 켜져 있는 동안 항상 15초마다
+사용량 조회(글자 수 안 씀)로 연결을 살려 둡니다 (`TRANSLATOR_KEEPALIVE_SECONDS=15`, 0 이면 끔, #121, #123).
 
 | 단계 | 몫 |
 | --- | --- |
