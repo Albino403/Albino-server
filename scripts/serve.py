@@ -3,26 +3,35 @@
     uv run python scripts/serve.py              # 점검 후 실행 (0.0.0.0:8000)
     uv run python scripts/serve.py --offline    # 인터넷 없이: 미리 받은 모델만 쓴다
     uv run python scripts/serve.py --check      # 점검만 하고 끝 (문제가 있으면 종료 코드 1)
+    uv run python scripts/serve.py --allow-sleep  # 잠자기 막기를 끈다 (macOS)
 
 - 어느 폴더에서 실행해도 저장소 폴더의 .env 를 읽는다.
 - 워커는 항상 1개: 세션·번역 캐시·요청 제한이 프로세스 메모리에 있다 (여러 개면 서로 다른 값).
 - 앱 PC 가 접속할 주소(같은 와이파이의 이 PC IP)를 출력한다.
 - API 키 값은 출력하지 않는다 (있음/없음만).
+- macOS 에서는 서버가 도는 동안 잠들지 않게 하고, 배터리로 돌면 경고하고,
+  실행 중에 IP 가 바뀌면 새 앱 PC 주소를 알려 준다 (#133, keep_awake.py).
 """
 
 import argparse
 import importlib.util
 import os
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import keep_awake  # noqa: E402  (scripts/ 폴더, 실행한 스크립트 폴더라 sys.path 에 있다)
+
 from app.core.config import Settings  # noqa: E402
 from app.services.network import lan_ip  # noqa: E402
 
 OK, WARN, FAIL = "✅", "⚠️", "❌"
+
+# 실행 중 IP 확인 주기 (초)
+IP_CHECK_SECONDS = 5.0
 
 
 def installed(module: str) -> bool:
@@ -79,6 +88,24 @@ def preflight(settings: Settings, env_exists: bool) -> list[tuple[str, str, str]
     return checks
 
 
+def power_checks(battery: bool | None, allow_sleep: bool) -> list[tuple[str, str, str]]:
+    """잠자기·전원 점검 (#133). macOS 가 아니면(battery None 이고 잠자기 막기 불가) 빈 목록."""
+    if not keep_awake.is_macos():
+        return []
+    checks = []
+    if allow_sleep:
+        checks.append((WARN, "잠자기", "--allow-sleep → 잠들면 앱 연결이 끊긴다"))
+    else:
+        checks.append((OK, "잠자기", "서버가 도는 동안 막음 (덮개를 닫으면 그래도 잠든다)"))
+    if battery:
+        checks.append(
+            (WARN, "전원", "배터리 사용 중 → 충전기를 연결하세요 (느려지고 꺼질 수 있다)")
+        )
+    elif battery is False:
+        checks.append((OK, "전원", "충전기 연결됨"))
+    return checks
+
+
 def overlay_hint(port: int, ip: str | None, allow_remote: bool) -> str:
     """자막 웹 주소 안내 (#51). <세션ID> 는 앱이 /stream·/audio-stream 에 보내는 sessionId."""
     lines = [
@@ -96,6 +123,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--offline", action="store_true", help="모델을 내려받지 않고 미리 받은 것만")
     ap.add_argument("--check", action="store_true", help="점검만 하고 끝낸다")
     ap.add_argument(
+        "--allow-sleep",
+        action="store_true",
+        help="macOS 에서 서버가 도는 동안 잠자기를 막지 않는다 (기본은 막는다, #133)",
+    )
+    ap.add_argument(
         "--forwarded-allow-ips",
         default=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"),
         help="X-Forwarded-For 를 믿을 프록시 IP (쉼표로 여러 개). 학교 서버처럼 프록시 뒤에서 "
@@ -110,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = Settings()
     checks = preflight(settings, (ROOT / ".env").exists())
+    checks += power_checks(keep_awake.on_battery(), args.allow_sleep)
     print("\n시연 서버 점검")
     for status, item, detail in checks:
         print(f"  {status} {item}: {detail}")
@@ -133,6 +166,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     import uvicorn
+
+    if not args.allow_sleep:
+        # 서버 프로세스(pid)가 끝나면 caffeinate 도 같이 끝난다
+        keep_awake.keep_awake(os.getpid())
+    if args.host == "0.0.0.0":
+        stop = threading.Event()  # 데몬 스레드라 서버가 끝나면 같이 끝난다
+        watcher = keep_awake.IpWatcher(args.port, ip)
+        threading.Thread(
+            target=keep_awake.watch_ip,
+            args=(watcher, IP_CHECK_SECONDS, stop),
+            daemon=True,
+            name="ip-watch",
+        ).start()
 
     print(flush=True)  # 로그 파일로 보낼 때도 점검 결과가 먼저 남게
     uvicorn.run(
