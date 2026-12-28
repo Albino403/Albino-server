@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.services.language import UNKNOWN, detect_language
+from app.services.language import UNKNOWN, detect_language, resolve_kanji
 from app.services.ocr.base import OcrLine
 
 
@@ -37,6 +37,7 @@ class MixedOcr:
             OcrLine(text="Start", confidence=0.9, bbox=(0, 0, 50, 20)),
             OcrLine(text="설정", confidence=0.9, bbox=(0, 30, 50, 20)),
             OcrLine(text="はじめる", confidence=0.9, bbox=(0, 60, 50, 20)),
+            OcrLine(text="Новая игра", confidence=0.9, bbox=(0, 90, 50, 20)),
         ]
 
 
@@ -66,10 +67,10 @@ def test_ocr_blocks_have_language(client, png_bytes):
         files={"image": ("f.png", png_bytes, "image/png")},
         data={"frameId": "f1"},
     )
-    assert [b["language"] for b in res.json()["blocks"]] == ["en", "ko", "ja"]
+    assert [b["language"] for b in res.json()["blocks"]] == ["en", "ko", "ja", "ru"]
 
 
-def test_screen_auto_translates_only_supported_language(client, png_bytes):
+def test_screen_auto_translates_only_supported_languages(client, png_bytes):
     res = client.post(
         "/api/v1/screen-translations",
         files={"image": ("f.png", png_bytes, "image/png")},
@@ -80,9 +81,10 @@ def test_screen_auto_translates_only_supported_language(client, png_bytes):
     assert blocks == {
         "Start": ("KO:Start", "en"),
         "설정": (None, "ko"),  # 이미 목표 언어 → 원문 유지
-        "はじめる": (None, "ja"),  # 지원하지 않는 언어
+        "はじめる": ("KO:はじめる", "ja"),
+        "Новая игра": (None, "ru"),  # 지원하지 않는 언어
     }
-    assert client.app.state.translator.calls == [(["Start"], "en")]
+    assert client.app.state.translator.calls == [(["Start"], "en"), (["はじめる"], "ja")]
 
 
 def test_screen_explicit_source_translates_everything(client, png_bytes):
@@ -92,7 +94,9 @@ def test_screen_explicit_source_translates_everything(client, png_bytes):
         files={"image": ("f.png", png_bytes, "image/png")},
         data={"frameId": "f1", "targetLanguage": "ko"},
     )
-    assert client.app.state.translator.calls == [(["Start", "설정", "はじめる"], "en")]
+    assert client.app.state.translator.calls == [
+        (["Start", "설정", "はじめる", "Новая игра"], "en")
+    ]
 
 
 def test_translations_auto_items(client):
@@ -138,4 +142,66 @@ def test_stream_accepts_auto(client, png_bytes):
         ws.send_bytes(png_bytes)
         result = ws.receive_json()
     assert result["type"] == "result"
-    assert [b["translatedText"] for b in result["blocks"]] == ["KO:Start", None, None]
+    assert [b["translatedText"] for b in result["blocks"]] == [
+        "KO:Start",
+        None,
+        "KO:はじめる",
+        None,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("languages", "known", "expected"),
+    [
+        (["zh", "ja", "en"], [], ["ja", "ja", "en"]),  # 같은 화면에 가나가 있으면 일본어
+        (["zh", "en"], ["ja"], ["ja", "en"]),  # 직전 화면이 일본어였으면 일본어
+        (["zh", "en"], ["en", None], ["zh", "en"]),  # 근거가 없으면 그대로
+    ],
+)
+def test_resolve_kanji(languages, known, expected):
+    assert resolve_kanji(languages, known) == expected
+
+
+class KanjiMenuOcr:
+    """첫 프레임은 가나가 있고, 다음 프레임은 한자만 있다."""
+
+    name = "kanji"
+    ready = True
+
+    def __init__(self) -> None:
+        self.frames = [["はじめる", "設定"], ["開始"]]
+
+    def recognize(self, image):
+        return [
+            OcrLine(text=t, confidence=0.9, bbox=(0, i * 100, 50, 20))
+            for i, t in enumerate(self.frames.pop(0))
+        ]
+
+
+def test_screen_auto_translates_kanji_only_text_in_japanese_session(client, png_bytes):
+    client.app.state.ocr_engine = KanjiMenuOcr()
+    translated = []
+    for frame in ("f1", "f2"):
+        res = client.post(
+            "/api/v1/screen-translations",
+            # 두 번째 이미지는 바이트가 달라야 OCR 을 다시 한다
+            files={"image": ("f.png", png_bytes + frame.encode(), "image/png")},
+            data={
+                "frameId": frame,
+                "targetLanguage": "ko",
+                "sourceLanguage": "auto",
+                "sessionId": "s1",
+            },
+        )
+        translated += [(b["translatedText"], b["language"]) for b in res.json()["blocks"]]
+    assert translated == [("KO:はじめる", "ja"), ("KO:設定", "ja"), ("KO:開始", "ja")]
+
+
+def test_screen_accepts_japanese_source(client, png_bytes):
+    res = client.post(
+        "/api/v1/screen-translations",
+        files={"image": ("f.png", png_bytes, "image/png")},
+        data={"frameId": "f1", "targetLanguage": "ko", "sourceLanguage": "ja"},
+    )
+    assert res.status_code == 200
+    assert client.app.state.translator.calls[0][1] == "ja"

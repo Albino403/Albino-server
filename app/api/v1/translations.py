@@ -8,7 +8,7 @@ from app.schemas.translation import (
     TranslationResponse,
     TranslationTimings,
 )
-from app.services.language import detect_language
+from app.services.language import detect_language, resolve_kanji
 from app.services.session import SessionTerms
 from app.services.translation.service import (
     AUTO,
@@ -55,7 +55,7 @@ async def translations(
             translator,
             cache,
             texts,
-            [detect_language(t) for t in texts],
+            resolve_kanji([detect_language(t) for t in texts]),
             settings.supported_source_languages,
             body.target_language,
             body.mode,

@@ -113,7 +113,7 @@ class Settings(BaseSettings):
     stt_max_segment_ms: int = 10000
     stt_partial_interval_ms: int = 1000
 
-    supported_source_languages: tuple[str, ...] = ("en",)
+    supported_source_languages: tuple[str, ...] = ("en", "ja")
     supported_target_languages: tuple[str, ...] = ("ko",)
 
 

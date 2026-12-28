@@ -58,6 +58,7 @@ def test_audio_before_start_is_error(client):
         {"channels": 2},
         {"targetLanguage": None},
         {"sourceLanguage": "auto"},
+        {"sourceLanguage": "ja"},  # 기본 음성 모델은 영어 전용
         {"targetLanguage": "xx"},
     ],
 )
