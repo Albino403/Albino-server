@@ -1,5 +1,6 @@
 """같은 줄의 인접한 단어 상자를 문장 단위로 묶는다. (OCR-03)"""
 
+from app.services.language import is_japanese_char
 from app.services.ocr.base import OcrLine
 from app.services.ocr.geometry import bbox_polygon, merge_polygons, normalize_angle
 
@@ -14,8 +15,21 @@ def _vertical_overlap(a: OcrLine, b: OcrLine) -> float:
     return max(0, overlap) / max(1, min(a.bbox[3], b.bbox[3]))
 
 
+def join_texts(texts: list[str]) -> str:
+    """공백으로 잇는다. 띄어쓰기가 없는 일본어끼리 만나는 곳은 그대로 붙인다."""
+    joined = texts[0]
+    for text in texts[1:]:
+        glue = _no_space(joined[-1:]) and _no_space(text[:1])
+        joined += text if glue else f" {text}"
+    return joined
+
+
+def _no_space(ch: str) -> bool:
+    return bool(ch) and (ch in "、。！？…「」『』（）" or is_japanese_char(ch))
+
+
 def merge_group(group: list[OcrLine]) -> OcrLine:
-    """여러 결과를 하나로. 글자는 공백으로 잇고, 상자는 모두 감싸고, 신뢰도는 글자 수 가중 평균."""
+    """여러 결과를 하나로. 글자는 잇고(join_texts), 상자는 감싸고, 신뢰도는 글자 수 가중 평균."""
     if len(group) == 1:
         return group[0]
     x0 = min(ln.bbox[0] for ln in group)
@@ -29,7 +43,7 @@ def merge_group(group: list[OcrLine]) -> OcrLine:
     if any(ln.polygon for ln in group):
         polygon = merge_polygons([ln.polygon or bbox_polygon(ln.bbox) for ln in group], angle)
     return OcrLine(
-        text=" ".join(ln.text for ln in group),
+        text=join_texts([ln.text for ln in group]),
         confidence=confidence,
         bbox=(x0, y0, x1 - x0, y1 - y0),
         polygon=polygon,
