@@ -207,7 +207,7 @@ DB 는 쓰지 않는다. 아래는 모두 서버 메모리에 있고 재시작�
 
 | 항목 | 방법 | 문서 |
 | --- | --- | --- |
-| 시연 서버 실행 | `caffeinate -dims uv run python scripts/serve.py`. 시작 전 점검 + 앱 PC 에 넣을 주소 표시 | [`deploy.md`](deploy.md) |
+| 시연 서버 실행 | `uv run python scripts/serve.py`. 시작 전 점검 + 앱 PC 에 넣을 주소 표시. macOS 에서 도는 동안 잠자기를 막고 배터리·IP 변경을 알린다 (#133) | [`deploy.md`](deploy.md) |
 | 자동 배포 (CD) | `scripts/deploy_watch.py` 가 1분마다 main 확인 → CI 통과한 새 커밋이면 서버 중지 → 갱신 → 재시작 → `/health` 확인. 실패하면 이전 버전으로 되돌림. 시연 중에는 `.deploy-pause` | [`deploy.md`](deploy.md) |
 | 모니터링 | `ENABLE_METRICS=true` + `docker compose -f monitoring/docker-compose.yml up -d` → Grafana 대시보드 | [`monitoring.md`](monitoring.md) |
 | 시연 전 점검 | `scripts/demo_check.py --url http://<Mac IP>:8000` | [`demo-rehearsal.md`](demo-rehearsal.md) |
