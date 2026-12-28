@@ -59,7 +59,7 @@ sequenceDiagram
 | 문맥·분야별 번역 | 직전 문장을 참고하고, `mode`(general·game·education)에 맞는 말투로 번역 | ✅ [#12](https://github.com/Albino403/Albino-server/issues/12) |
 | 고유명사 일관성 | 같은 세션에서 한 번 정한 이름·지명 번역을 계속 유지 (OpenAI 사용 시 자동 학습) | ✅ [#13](https://github.com/Albino403/Albino-server/issues/13) |
 | 사용자 용어집 | `/translations`, `/screen-translations` 의 `glossary` 로 지정한 단어 번역을 우선 적용 (DeepL 은 용어집 기능, OpenAI 는 프롬프트) | ✅ [#16](https://github.com/Albino403/Albino-server/issues/16) |
-| 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
+| 원본 언어 자동 감지 | 블록마다 `language` 표시, `sourceLanguage=auto` 면 영어·일본어만 번역하고 화면의 한국어 등은 그대로 | ✅ [#14](https://github.com/Albino403/Albino-server/issues/14) |
 | 기울어진·뒤집힌 글자 | 간판처럼 기운 글자, 세로·거꾸로 된 글자도 인식하고 기운 상자(`polygon`)와 각도(`angle`)를 반환 | ✅ [#17](https://github.com/Albino403/Albino-server/issues/17) |
 | 실시간 음성 자막 (선택 기능) | 소리 → 음성 인식(Whisper 로컬) → 번역 자막, 말하는 중에는 원문 미리보기. 이번 범위 밖이라 코드만 유지, 기본 꺼짐 (`ENABLE_AUDIO_STREAM=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)) | ✅ [#15](https://github.com/Albino403/Albino-server/issues/15) ([docs/stt-poc.md](docs/stt-poc.md)) |
 | 시청자용 낭독 페이지 (선택 기능) | 이번 범위 밖(외부 공개는 추후 검토)이라 코드만 유지, 기본 꺼짐 (`ENABLE_READ_PAGE=true` 로 켬, [#66](https://github.com/Albino403/Albino-server/issues/66)). 시각장애인 시청자가 `/read/<token>` 을 열면 번역문을 화면낭독기가 자동으로 읽고, 버튼으로 브라우저 TTS 도 (다른 기기에서 열림, 읽기 전용 토큰) | ✅ [#52](https://github.com/Albino403/Albino-server/issues/52) ([docs/read-page.md](docs/read-page.md)) |
@@ -150,7 +150,7 @@ API 계약 파일은 [`docs/openapi.json`](docs/openapi.json), Flutter 연동 �
 | 상태 | 코드 | 언제 |
 | --- | --- | --- |
 | 400 | `INVALID_REQUEST` | 필수 값 누락, 형식 오류 |
-| 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en → ko) |
+| 400 | `UNSUPPORTED_LANGUAGE` | 지원하지 않는 언어 (지금은 en·ja → ko, 음성 자막은 en → ko) |
 | 401 | `UNAUTHORIZED` | 서버에 `APP_TOKEN` 이 설정돼 있는데 `X-App-Token` 헤더가 없거나 틀림 (OCR·번역·화면 번역·세션, WS 는 1008 로 닫힘) |
 | 403 | `FORBIDDEN` | 다른 PC 에서 자막 주소 접근 (`OVERLAY_ALLOW_REMOTE=false`) |
 | 404 | `NOT_FOUND` | 낭독 주소의 세션이 없음 (방송 전, 서버 재시작으로 주소 바뀜), 꺼진 선택 기능(낭독 페이지·음성 자막) 사용 |
