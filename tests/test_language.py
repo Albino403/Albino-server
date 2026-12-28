@@ -37,7 +37,7 @@ class MixedOcr:
             OcrLine(text="Start", confidence=0.9, bbox=(0, 0, 50, 20)),
             OcrLine(text="설정", confidence=0.9, bbox=(0, 30, 50, 20)),
             OcrLine(text="はじめる", confidence=0.9, bbox=(0, 60, 50, 20)),
-            OcrLine(text="Новая игра", confidence=0.9, bbox=(0, 90, 50, 20)),
+            OcrLine(text="เริ่มเกม", confidence=0.9, bbox=(0, 90, 50, 20)),
         ]
 
 
@@ -67,7 +67,7 @@ def test_ocr_blocks_have_language(client, png_bytes):
         files={"image": ("f.png", png_bytes, "image/png")},
         data={"frameId": "f1"},
     )
-    assert [b["language"] for b in res.json()["blocks"]] == ["en", "ko", "ja", "ru"]
+    assert [b["language"] for b in res.json()["blocks"]] == ["en", "ko", "ja", "th"]
 
 
 def test_screen_auto_translates_only_supported_languages(client, png_bytes):
@@ -82,7 +82,7 @@ def test_screen_auto_translates_only_supported_languages(client, png_bytes):
         "Start": ("KO:Start", "en"),
         "설정": (None, "ko"),  # 이미 목표 언어 → 원문 유지
         "はじめる": ("KO:はじめる", "ja"),
-        "Новая игра": (None, "ru"),  # 지원하지 않는 언어
+        "เริ่มเกม": (None, "th"),  # 지원하지 않는 언어 (DeepL 에 태국어 없음)
     }
     assert client.app.state.translator.calls == [(["Start"], "en"), (["はじめる"], "ja")]
 
@@ -94,9 +94,7 @@ def test_screen_explicit_source_translates_everything(client, png_bytes):
         files={"image": ("f.png", png_bytes, "image/png")},
         data={"frameId": "f1", "targetLanguage": "ko"},
     )
-    assert client.app.state.translator.calls == [
-        (["Start", "설정", "はじめる", "Новая игра"], "en")
-    ]
+    assert client.app.state.translator.calls == [(["Start", "설정", "はじめる", "เริ่มเกม"], "en")]
 
 
 def test_translations_auto_items(client):
@@ -110,6 +108,7 @@ def test_translations_auto_items(client):
                 {"id": "1", "text": "New Game"},
                 {"id": "2", "text": "새 게임"},
                 {"id": "3", "text": "新游戏"},
+                {"id": "4", "text": "เริ่มเกม"},
             ],
         },
     )
@@ -118,7 +117,8 @@ def test_translations_auto_items(client):
     assert items == {
         "1": ("KO:New Game", None),
         "2": (None, None),
-        "3": (None, "UNSUPPORTED_LANGUAGE"),
+        "3": ("KO:新游戏", None),  # 중국어도 번역 (#131)
+        "4": (None, "UNSUPPORTED_LANGUAGE"),
     }
 
 

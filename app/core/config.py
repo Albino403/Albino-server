@@ -113,7 +113,13 @@ class Settings(BaseSettings):
     stt_max_segment_ms: int = 10000
     stt_partial_interval_ms: int = 1000
 
-    supported_source_languages: tuple[str, ...] = ("en", "ja")
+    # 원본 언어: DeepL 이 번역하는 원본 언어 (#131). 화면 번역에서 실제로 나오는 건
+    # OCR 모델이 읽는 언어(영어·일본어·중국어·라틴 문자 언어)뿐이다
+    supported_source_languages: tuple[str, ...] = (
+        "en", "ja", "zh", "fr", "de", "es", "it", "pt", "nl", "pl", "sv", "da", "nb", "fi",
+        "cs", "sk", "sl", "hu", "ro", "bg", "et", "lv", "lt", "tr", "id", "el", "ru", "uk",
+        "ar",
+    )  # fmt: skip
     supported_target_languages: tuple[str, ...] = ("ko",)
 
 
