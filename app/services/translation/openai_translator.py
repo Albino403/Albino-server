@@ -7,7 +7,7 @@ import openai
 from openai import AsyncOpenAI
 
 from app.core.errors import AppError
-from app.services.translation.base import TranslationContentError, TranslationOutput
+from app.services.translation.base import AUTO, TranslationContentError, TranslationOutput
 
 # 재시도해도 낫지 않는 오류 (키 오류, 권한 없음, 없는 모델). 서버를 다시 켤 때까지 ready=False
 _FATAL = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
@@ -22,7 +22,19 @@ _CONTENT = (
 
 logger = logging.getLogger("albino.translation")
 
-_LANG_NAMES = {"en": "English", "ja": "Japanese", "ko": "Korean"}
+# 없는 코드는 코드 그대로 넣는다 (모델이 ISO 코드도 알아듣는다)
+_LANG_NAMES = {
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "fr": "French",
+    "de": "German",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "ru": "Russian",
+}
 
 _MODE_HINTS = {
     "general": "",
@@ -80,10 +92,14 @@ _TERMS_INSTRUCTION = (
 
 
 def build_instructions(source_language: str, target_language: str, mode: str) -> str:
-    src = _LANG_NAMES.get(source_language, source_language)
     tgt = _LANG_NAMES.get(target_language, target_language)
+    if source_language == AUTO:
+        # 원본 언어를 정하지 않으면 모델이 문장마다 판별한다 (#131)
+        what = "string (detect its language)"
+    else:
+        what = f"{_LANG_NAMES.get(source_language, source_language)} string"
     return (
-        f"Translate each {src} string in the user's JSON array into natural {tgt}. "
+        f"Translate each {what} in the user's JSON array into natural {tgt}. "
         "The strings are text captured from a screen (menus, signs, dialogue, subtitles). "
         'Return JSON {"translations": [...]} with exactly one translation per input string, '
         "in the same order. Do not merge, split, explain, or add quotes. "

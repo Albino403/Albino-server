@@ -10,7 +10,7 @@ import deepl
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.errors import AppError
-from app.services.translation.base import TranslationContentError
+from app.services.translation.base import AUTO, TranslationContentError
 
 # 우리 언어 코드 → DeepL 언어 코드
 _SOURCE = {"en": "EN", "ja": "JA"}
@@ -112,10 +112,16 @@ class DeepLTranslator:
         if self.broken:
             # 키 오류 등으로 꺼진 상태면 공급자를 다시 부르지 않는다
             raise AppError(503, "PROVIDER_UNAVAILABLE", f"deepl: {self.broken}")
-        source = _SOURCE.get(source_language, source_language.upper())
+        # AUTO 면 source_lang 을 비워 DeepL 이 판별하게 한다 (#131)
+        source = (
+            None
+            if source_language == AUTO
+            else _SOURCE.get(source_language, source_language.upper())
+        )
         target = _TARGET.get(target_language, target_language.upper())
         extra = {}
-        if glossary:
+        # DeepL 용어집은 원본 언어가 정해져야 만들 수 있다. 판별 모드면 context 의 용어 힌트로만
+        if glossary and source:
             glossary_id = await self._glossary_id(source, target, glossary)
             if glossary_id:
                 extra["glossary"] = glossary_id

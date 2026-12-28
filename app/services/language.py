@@ -3,7 +3,8 @@
 화면 글자는 짧아서(메뉴 한두 단어) 통계 기반 감지기도 자주 틀린다. 그래서 MVP 에서는
 "영어인지, 일본어인지, 이미 한국어인지, 그 밖의 문자인지"를 가르는 데 집중한다.
 라틴 문자끼리(영어·프랑스어·독일어 등)는 구분하지 않고 "en" 으로 본다.
-TODO(OCR-06): 지원 언어를 늘리면 라틴 계열 구분(사전·통계 감지기)과 언어별 OCR 모델 선택을 붙인다.
+영어가 아닌 라틴 문자 화면은 latin_looks_foreign 으로 알아보고 번역기가 판별한다 (#131).
+TODO(OCR-06): 키릴·아랍 문자 등은 언어별 OCR 모델이 있어야 읽을 수 있다.
 """
 
 import unicodedata
@@ -66,3 +67,19 @@ def resolve_kanji(languages: list[str], known: Iterable[str | None] = ()) -> lis
     if "ja" not in languages and "ja" not in known:
         return languages
     return ["ja" if lang == "zh" else lang for lang in languages]
+
+
+def has_accented_latin(text: str) -> bool:
+    """영어에 없는 악센트 라틴 문자(é, ü, ñ, ß, ø …)가 있는지."""
+    return any(ch.isalpha() and not ch.isascii() and _script(ch) == "en" for ch in text)
+
+
+def latin_looks_foreign(texts: list[str]) -> bool:
+    """라틴 문자 문장 묶음(한 화면)이 영어가 아닌 언어로 보이는지 (#131).
+
+    악센트 문자가 있는 문장이 2개 이상(문장이 하나뿐이면 그 하나)이면 그렇다고 본다.
+    "Pokémon" 하나가 섞인 영어 화면은 영어로 둔다. 짧은 영어 단어("Gift", "Kind")를
+    번역기가 독일어 등으로 잘못 판별하지 않게, 근거가 없으면 영어로 본다.
+    """
+    marked = sum(has_accented_latin(t) for t in texts)
+    return marked > 0 and marked >= min(2, len(texts))

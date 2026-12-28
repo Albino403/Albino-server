@@ -3,6 +3,10 @@ from typing import Protocol
 
 from app.core.errors import AppError
 
+# 원본 언어를 정하지 않고 번역기가 판별하게 할 때 쓰는 코드 (#131).
+# 요청의 sourceLanguage=auto 와 같은 값이다
+AUTO = "auto"
+
 
 class Translator(Protocol):
     """번역기 인터페이스. DeepL, OpenAI, Mock 구현을 바꿔 끼울 수 있다."""
@@ -24,6 +28,7 @@ class Translator(Protocol):
     ) -> list[str]:
         """texts 와 같은 순서·길이로 번역 결과를 반환한다.
 
+        source_language: 원본 언어 코드. AUTO 면 번역기가 문장마다 판별한다 (#131)
         mode: general | game | education 번역 스타일 (TRN-06)
         context: 번역하지 않고 참고만 하는 직전 문장들 (TRN-04). 문맥이 있을 때만 넘어온다.
         terms: 꼭 지킬 용어 번역 {원문: 번역} (세션 고유명사 TRN-07, 사용자 용어집 TRN-08).

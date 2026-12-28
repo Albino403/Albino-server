@@ -11,7 +11,13 @@ from typing import Protocol, TypeVar
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
-from app.services.translation.base import TranslationContentError, TranslationOutput, Translator
+from app.services.language import latin_looks_foreign
+from app.services.translation.base import (
+    AUTO,
+    TranslationContentError,
+    TranslationOutput,
+    Translator,
+)
 
 T = TypeVar("T")
 
@@ -247,9 +253,6 @@ def glossary_variant(glossary: dict[str, str] | None, text: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-AUTO = "auto"
-
-
 def validate_languages(settings: Settings, source: str, target: str) -> None:
     if source != AUTO and source not in settings.supported_source_languages:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported source language: {source}")
@@ -372,6 +375,8 @@ async def translate_auto(
 
     - 목표 언어와 같은 문장(예: 화면에 이미 있는 한국어)은 번역하지 않는다 → text None (원문 유지)
     - 지원하지 않는 언어·판별 불가는 번역하지 않는다 → text None, error UNSUPPORTED_LANGUAGE
+    - 라틴 문자("en")는 영어가 아닌 언어로 보이면(악센트 문자) 원본 언어를 AUTO 로 보내
+      번역기가 프랑스어·독일어 등을 판별하게 한다 (#131)
     """
     results = [TranslatedText(None, cached=False) for _ in texts]
     groups: dict[str, list[int]] = {}
@@ -382,6 +387,8 @@ async def translate_auto(
             results[i] = TranslatedText(None, cached=False, error="UNSUPPORTED_LANGUAGE")
             continue
         groups.setdefault(lang, []).append(i)
+    if "en" in groups and latin_looks_foreign([texts[i] for i in groups["en"]]):
+        groups[AUTO] = groups.pop("en")
 
     total_ms = 0
     for lang, idxs in groups.items():
