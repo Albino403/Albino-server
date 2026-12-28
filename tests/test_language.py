@@ -4,7 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.services.language import UNKNOWN, detect_language, resolve_kanji
+from app.services.language import (
+    UNKNOWN,
+    detect_language,
+    has_accented_latin,
+    latin_looks_foreign,
+    resolve_kanji,
+)
 from app.services.ocr.base import OcrLine
 
 
@@ -205,3 +211,75 @@ def test_screen_accepts_japanese_source(client, png_bytes):
     )
     assert res.status_code == 200
     assert client.app.state.translator.calls[0][1] == "ja"
+
+
+# --- 영어가 아닌 라틴 문자 화면 (#131) ---
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Café", True),
+        ("Größe", True),
+        ("Año nuevo", True),
+        ("New Game", False),
+        ("HP 100/100", False),
+        ("はじめる", False),  # 라틴 문자가 아님
+    ],
+)
+def test_has_accented_latin(text, expected):
+    assert has_accented_latin(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("texts", "expected"),
+    [
+        (["Nouvelle partie", "Paramètres", "Créer"], True),
+        (["Épée"], True),  # 문장이 하나면 그 하나로 판단
+        (["New Game", "Options", "Quit"], False),
+        (["Pokémon", "Bag", "Save"], False),  # 영어 화면에 섞인 고유명사 하나
+        ([], False),
+    ],
+)
+def test_latin_looks_foreign(texts, expected):
+    assert latin_looks_foreign(texts) is expected
+
+
+def translate_items(client, texts, source="auto"):
+    res = client.post(
+        "/api/v1/translations",
+        json={
+            "requestId": "r1",
+            "sourceLanguage": source,
+            "targetLanguage": "ko",
+            "items": [{"id": str(i), "text": t} for i, t in enumerate(texts)],
+        },
+    )
+    assert res.status_code == 200
+    return [i["translatedText"] for i in res.json()["items"]]
+
+
+def test_auto_french_screen_lets_translator_detect(client):
+    texts = ["Nouvelle partie", "Paramètres", "Créer"]
+    assert translate_items(client, texts) == [f"KO:{t}" for t in texts]
+    # 악센트가 없는 "Nouvelle partie" 도 같은 화면이라 함께 판별 모드로 간다
+    assert client.app.state.translator.calls == [(texts, "auto")]
+
+
+def test_auto_english_screen_stays_english(client):
+    translate_items(client, ["Pokémon", "Bag", "Gift"])
+    assert client.app.state.translator.calls == [(["Pokémon", "Bag", "Gift"], "en")]
+
+
+def test_auto_mixed_screen_groups_by_language(client):
+    translate_items(client, ["Paramètres", "Créer", "新游戏", "설정"])
+    calls = {source: texts for texts, source in client.app.state.translator.calls}
+    assert calls == {
+        "auto": ["Paramètres", "Créer"],
+        "zh": ["新游戏"],  # 가나가 없는 화면의 한자는 중국어
+    }
+
+
+def test_explicit_french_source(client):
+    translate_items(client, ["Paramètres"], source="fr")
+    assert client.app.state.translator.calls == [(["Paramètres"], "fr")]
