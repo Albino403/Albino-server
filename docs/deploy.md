@@ -127,10 +127,11 @@ uv run python scripts/deploy_watch.py --groups ocr,stt  # 음성 자막도 쓰�
      ```
      와이파이가 "공용 네트워크"로 잡혀 있으면 설정 → 네트워크 → 와이파이 속성에서 "개인 네트워크"로 바꾼다.
 3. Windows 앱 PC 브라우저에서 `http://<Mac IP>:8000/api/v1/health` 를 열어 `"status": "ok"` 와 각 `ready: true` 를 확인한다.
-4. 앱 서버 주소에 `http://<Mac IP>:8000` 을 넣는다.
+4. 앱 설정 > 번역 서버 > **서버 주소** 에 `<Mac IP>:8000` 을 넣고 **주소 저장** 을 누른다 (Albino-client#129, 앱을 다시 켜지 않아도 된다).
 
 Mac IP 는 `serve.py` 가 "앱 PC" 줄에 보여 준다. 직접 볼 때는 `ipconfig getifaddr en0`.
-와이파이를 바꾸면 IP 가 바뀌니 시연장에 도착해서 다시 확인하고 앱에 넣는다.
+와이파이를 바꾸거나 Mac 이 잠들었다 깨면 IP 가 바뀔 수 있다. `serve.py` 는 실행 중 IP 가 바뀌면 터미널에
+`⚠️ 이 PC 의 IP 가 바뀌었다: 192.168.0.116 → 192.168.1.2` 와 앱에 넣을 새 주소를 크게 출력한다 (#133). 그 값을 앱 설정에 넣는다.
 
 ### 요청이 들어오는지 보기 (#127)
 
@@ -150,7 +151,10 @@ INFO:     albino.activity - requests resumed: 3 in last 10s from 192.168.0.87 (3
 
 ### Mac 서버 주의
 
-- **잠자기 방지:** 잠자기에 들어가면 서버가 응답하지 않는다. 전원을 연결하고 `caffeinate -dims uv run python scripts/serve.py` 처럼 띄우면 서버가 도는 동안 잠들지 않는다 (자동 배포를 쓰면 `caffeinate -dims uv run python scripts/deploy_watch.py`). caffeinate 를 써도 **덮개를 닫으면 잠드니** 열어 둔다.
+- **잠자기 방지 (#133):** 잠자기에 들어가면 서버가 응답하지 않는다. `serve.py`(자동 배포 `deploy_watch.py` 도 serve.py 를 띄운다)는 macOS 에서 서버가 도는 동안 `caffeinate -ims` 로 잠자기를 막고, 서버가 끝나면 같이 끝난다. 점검 줄 `✅ 잠자기: 서버가 도는 동안 막음` 으로 확인한다. 끄려면 `--allow-sleep`.
+  - 그래도 **덮개를 닫으면 잠드니** 열어 둔다.
+  - **충전기를 연결한다.** 배터리면 점검에 `⚠️ 전원: 배터리 사용 중` 이 나온다. 2026-12-28 교내 대회에서는 배터리 잠자기 설정이 1분(`pmset -g` 의 `sleep 1`)이라 시연 중 30번 넘게 잠들어 연결이 끊겼다 (`docs/demo-rehearsal.md`).
+  - 서버 없이도 설정을 바꿔 두려면: 시스템 설정 → 배터리 → 옵션에서 "디스플레이가 꺼져 있을 때 자동으로 잠자기 방지" 를 켜거나, `sudo pmset -b sleep 0` (배터리일 때 잠자기 안 함, 시연 끝나면 `sudo pmset -b sleep 1` 등으로 되돌린다).
 - 저전력 모드를 끈다. OCR 이 느려진다.
 - 앱을 같은 Mac 에서 돌리지 않는다 (Flutter 앱의 캡처·오버레이는 Windows 전용).
 
@@ -219,7 +223,7 @@ uv run python scripts/latency_probe.py --url http://<Mac IP>:8000 --format jpeg 
 
 | 증상 | 원인·해결 |
 | --- | --- |
-| 앱에서 갑자기 요청이 안 옴 | 서버 터미널의 `albino.activity` 줄을 본다 (5번 "요청이 들어오는지 보기"). Mac IP 가 바뀌었는지(`ipconfig getifaddr en0`), Mac 이 잠들었는지도 확인 |
+| 앱에서 갑자기 요청이 안 옴 | 서버 터미널의 `albino.activity` 줄을 본다 (5번 "요청이 들어오는지 보기"). "IP 가 바뀌었다" 안내가 있으면 새 주소를 앱 설정에 넣는다. Mac 이 잠들었는지는 `pmset -g log \| grep "Entering Sleep"` 로 본다 |
 | 앱 PC 에서 접속이 안 됨 (localhost 는 됨) | 방화벽(5-2), 다른 와이파이, 시연장 와이파이의 기기 간 차단(AP 격리) → 핫스팟 사용 |
 | `/health` 의 `ocr.ready: false` | `uv sync --group ocr --group stt` 를 안 했거나 모델이 없음 → 3번 다시 |
 | `translator.ready: false` | 키가 틀렸거나 한도 초과. `.env` 확인 후 서버 재시작 |
