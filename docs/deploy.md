@@ -132,6 +132,22 @@ uv run python scripts/deploy_watch.py --groups ocr,stt  # 음성 자막도 쓰�
 Mac IP 는 `serve.py` 가 "앱 PC" 줄에 보여 준다. 직접 볼 때는 `ipconfig getifaddr en0`.
 와이파이를 바꾸면 IP 가 바뀌니 시연장에 도착해서 다시 확인하고 앱에 넣는다.
 
+### 요청이 들어오는지 보기 (#127)
+
+서버 터미널에 10초마다 요청 요약이 찍힌다 (`ACTIVITY_LOG_SECONDS=10`, 0 이면 끔).
+아무도 안 쓰는 동안은 찍지 않고, 끊기거나 다시 오면 한 번씩 알린다.
+
+```txt
+INFO:     albino.activity - requests started: 12 in last 10s from 192.168.0.87 (12) | last 0s ago from 192.168.0.87: POST /api/v1/screen-translations 200
+INFO:     albino.activity - requests stopped: none in last 10s | last 14s ago from 192.168.0.87: POST /api/v1/screen-translations 200
+INFO:     albino.activity - requests resumed: 3 in last 10s from 192.168.0.87 (3) | ...
+```
+
+- 앱이 "연결할 수 없음" 인데 터미널에 아무것도 안 찍힘 → 요청이 서버까지 오지 않는다. 앱의 서버 주소(바뀐 IP), 와이파이를 본다
+- `requests stopped` 가 찍힘 → 앱이 보내다가 멈췄다. 앱 쪽(캡처 중지, 오류)이나 와이파이 재연결을 본다
+- 요청은 오는데 상태 코드가 `504`·`503` → 서버 처리 문제. 그 위의 `ocr`·`translate` 로그를 본다
+- IP·경로·상태 코드만 남는다. 이미지·문장·세션 ID 는 남기지 않는다
+
 ### Mac 서버 주의
 
 - **잠자기 방지:** 잠자기에 들어가면 서버가 응답하지 않는다. 전원을 연결하고 `caffeinate -dims uv run python scripts/serve.py` 처럼 띄우면 서버가 도는 동안 잠들지 않는다 (자동 배포를 쓰면 `caffeinate -dims uv run python scripts/deploy_watch.py`). caffeinate 를 써도 **덮개를 닫으면 잠드니** 열어 둔다.
@@ -203,6 +219,7 @@ uv run python scripts/latency_probe.py --url http://<Mac IP>:8000 --format jpeg 
 
 | 증상 | 원인·해결 |
 | --- | --- |
+| 앱에서 갑자기 요청이 안 옴 | 서버 터미널의 `albino.activity` 줄을 본다 (5번 "요청이 들어오는지 보기"). Mac IP 가 바뀌었는지(`ipconfig getifaddr en0`), Mac 이 잠들었는지도 확인 |
 | 앱 PC 에서 접속이 안 됨 (localhost 는 됨) | 방화벽(5-2), 다른 와이파이, 시연장 와이파이의 기기 간 차단(AP 격리) → 핫스팟 사용 |
 | `/health` 의 `ocr.ready: false` | `uv sync --group ocr --group stt` 를 안 했거나 모델이 없음 → 3번 다시 |
 | `translator.ready: false` | 키가 틀렸거나 한도 초과. `.env` 확인 후 서버 재시작 |
