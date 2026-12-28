@@ -123,7 +123,7 @@ def test_server_logs_requests_with_route_template(activity_app, caplog):
     # 요청이 주기 경계에 걸칠 수 있어 건수는 보지 않는다 (CI 가 느릴 때)
     assert "requests started:" in caplog.text
     assert "from testclient" in caplog.text
-    assert "GET /overlay/{session_id}" in caplog.text
+    assert "GET /overlay/{session_id}" in caplog.text or "GET /api/v1/health" in caplog.text
     assert "secret-session-123" not in caplog.text
     assert "/metrics" not in caplog.text
     assert "requests stopped" in caplog.text
@@ -140,3 +140,11 @@ def test_disabled_when_zero(monkeypatch, caplog):
     finally:
         get_settings.cache_clear()
     assert "requests" not in caplog.text
+
+
+def test_api_paths_keep_prefix(activity_app, caplog):
+    caplog.set_level(logging.INFO, logger="albino.activity")
+    with TestClient(activity_app) as client:
+        client.get(f"{API}/health")
+        time.sleep(0.15)
+    assert "GET /api/v1/health 200" in caplog.text

@@ -108,6 +108,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await task
 
 
+def full_path(request: Request, template: str) -> str:
+    """/api/v1 아래 경로 템플릿은 앞부분(/api/v1)이 빠져 있어 실제 주소처럼 붙인다 (#127)."""
+    prefix = get_settings().api_prefix
+    if request.url.path.startswith(prefix + "/") and not template.startswith(prefix):
+        return prefix + template
+    return template
+
+
 def keep_uploads_in_memory(max_bytes: int) -> None:
     """업로드 이미지가 디스크 임시 파일로 넘어가지 않게 한다 (NFR-06).
 
@@ -173,7 +181,7 @@ def create_app() -> FastAPI:
             # 경로는 템플릿이라 세션 ID·읽기 토큰이 남지 않는다
             if path != "/metrics":
                 host = request.client.host if request.client else "unknown"
-                app.state.activity.record(host, request.method, path, status)
+                app.state.activity.record(host, request.method, full_path(request, path), status)
 
     app.include_router(api_router, prefix=settings.api_prefix)
     # 자막·낭독 화면은 사람이 주소창에 치는 주소라 /api/v1 밖에 둔다
