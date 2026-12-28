@@ -11,7 +11,12 @@ from typing import Protocol, TypeVar
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.services.cache import TranslationCache
-from app.services.translation.base import TranslationContentError, TranslationOutput, Translator
+from app.services.translation.base import (
+    AUTO,
+    TranslationContentError,
+    TranslationOutput,
+    Translator,
+)
 
 T = TypeVar("T")
 
@@ -245,9 +250,6 @@ def glossary_variant(glossary: dict[str, str] | None, text: str) -> str:
         return ""
     raw = json.dumps(sorted(used.items()), ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
-
-
-AUTO = "auto"
 
 
 def validate_languages(settings: Settings, source: str, target: str) -> None:

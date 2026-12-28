@@ -146,6 +146,18 @@ def test_deepl_creates_glossary_once_and_reuses_it():
     assert len(fake.created) == 1
 
 
+def test_deepl_auto_source_skips_glossary():
+    # DeepL 용어집은 원본 언어가 있어야 만들 수 있다. 판별 모드면 만들지 않는다 (#131)
+    fake = FakeDeepL()
+    run(
+        DeepLTranslator("k", client=fake).translate(
+            ["Eldoria"], "auto", "ko", "game", glossary=GLOSSARY
+        )
+    )
+    assert fake.glossary is None
+    assert fake.created == []
+
+
 def test_deepl_without_glossary_sends_none():
     fake = FakeDeepL()
     run(DeepLTranslator("k", client=fake).translate(["Hi"], "en", "ko", "general"))

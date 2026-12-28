@@ -57,6 +57,20 @@ def test_deepl_error_becomes_503():
     assert (exc.value.status_code, exc.value.code) == (503, "PROVIDER_UNAVAILABLE")
 
 
+@pytest.mark.parametrize(("source", "sent"), [("ja", "JA"), ("zh", "ZH"), ("fr", "FR")])
+def test_deepl_maps_source_language(source, sent):
+    fake = FakeDeepL()
+    run(DeepLTranslator("key", client=fake).translate(["x"], source, "ko", "general"))
+    assert fake.calls == [(["x"], sent, "KO")]
+
+
+def test_deepl_auto_source_lets_deepl_detect():
+    # 원본 언어를 비워 보내면 DeepL 이 문장마다 판별한다 (#131)
+    fake = FakeDeepL()
+    run(DeepLTranslator("key", client=fake).translate(["Nouvelle partie"], "auto", "ko", "general"))
+    assert fake.calls == [(["Nouvelle partie"], None, "KO")]
+
+
 # ---------- OpenAI ----------
 
 
@@ -119,6 +133,11 @@ def test_openai_timeout_becomes_504():
 def test_instructions_include_languages_and_mode():
     text = build_instructions("en", "ko", "game")
     assert "English" in text and "Korean" in text and "video game" in text
+
+
+def test_instructions_auto_source_asks_to_detect():
+    text = build_instructions("auto", "ko", "general")
+    assert "detect its language" in text and "auto" not in text
 
 
 # ---------- 벤치마크 스크립트 ----------
