@@ -22,7 +22,7 @@ _CONTENT = (
 
 logger = logging.getLogger("albino.translation")
 
-_LANG_NAMES = {"en": "English", "ko": "Korean"}
+_LANG_NAMES = {"en": "English", "ja": "Japanese", "ko": "Korean"}
 
 _MODE_HINTS = {
     "general": "",

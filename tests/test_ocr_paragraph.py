@@ -209,3 +209,33 @@ def test_mock_ocr_output_unchanged(client, png_bytes):
         f"{API}/ocr", files={"image": ("f.png", png_bytes, "image/png")}, data={"frameId": "f1"}
     )
     assert [b["text"] for b in res.json()["blocks"]] == ["Welcome, adventurer!"]
+
+
+# ---------- 일본어 ----------
+
+
+@pytest.mark.parametrize(
+    ("upper", "lower"),
+    [
+        ("昨日の夜、森の中で", "不思議な光を見た"),  # 조사로 끝남
+        ("ねえ、", "聞いてる？"),  # 쉼표로 끝남
+        ("この先には危険な魔物", "がたくさんいるぞ。"),  # 아랫줄이 문장 부호로 끝남
+    ],
+)
+def test_merges_japanese_sentence_without_space(upper, lower):
+    assert texts([line(upper, 300, 800, 400), line(lower, 300, 846, 400)]) == [upper + lower]
+
+
+@pytest.mark.parametrize(
+    ("upper", "lower"),
+    [
+        ("はじめる", "つづける"),
+        ("もちもの", "そうび"),  # 조사와 같은 글자로 끝나는 짧은 메뉴
+        ("設定", "開始"),
+        ("コントローラーの振動", "画面の明るさ"),
+        ("準備はできたか？", "では出発しよう。"),
+        ("새로운 게임을 시작", "はじめる。"),
+    ],
+)
+def test_keeps_separate_japanese_lines(upper, lower):
+    assert texts([line(upper, 300, 800, 400), line(lower, 300, 846, 400)]) == [upper, lower]

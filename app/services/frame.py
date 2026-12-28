@@ -17,7 +17,7 @@ from app.core.errors import AppError
 from app.schemas.common import BBox
 from app.schemas.ocr import OcrBlock
 from app.services.image import decode_image, frame_hash
-from app.services.language import detect_language
+from app.services.language import UNKNOWN, detect_language, resolve_kanji
 from app.services.ocr import OcrEngine, OcrLine
 from app.services.ocr.gate import OcrGate, OcrQueueTimeout
 from app.services.ocr.geometry import bbox_polygon
@@ -178,7 +178,14 @@ async def recognize_frame(
             if not inside_any(_box(b), run.regions)
         ]
         found = sorted(kept + found, key=lambda b: (b.bbox.y, b.bbox.x))
-    blocks = [b.model_copy(update={"id": f"b{i}"}) for i, b in enumerate(found, start=1)]
+    languages = resolve_kanji(
+        [b.language or UNKNOWN for b in found],
+        known=[b.language for b in previous.blocks] if previous else [],
+    )
+    blocks = [
+        b.model_copy(update={"id": f"b{i}", "language": lang})
+        for i, (b, lang) in enumerate(zip(found, languages, strict=True), start=1)
+    ]
 
     if session_id:
         changed = sum(b.changed for b in blocks)

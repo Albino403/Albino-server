@@ -73,6 +73,9 @@ def parse_start(msg: dict, settings: Settings) -> AudioConfig:
     if source == AUTO:
         raise AppError(400, "INVALID_REQUEST", "sourceLanguage auto is not supported for audio")
     validate_languages(settings, source, target)
+    if source != "en" and settings.stt_model.endswith(".en"):
+        # 영어 전용 Whisper 모델은 다른 언어를 엉뚱한 영어로 받아 적는다
+        raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported audio language: {source}")
     if msg.get("sampleRate", SAMPLE_RATE) != SAMPLE_RATE or msg.get("channels", 1) != 1:
         raise AppError(400, "INVALID_REQUEST", "audio must be 16000 Hz mono 16-bit PCM")
     session_id = msg.get("sessionId")

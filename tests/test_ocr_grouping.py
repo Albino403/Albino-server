@@ -26,3 +26,13 @@ def test_keeps_different_rows_separate_and_sorted():
 def test_merged_confidence_is_length_weighted():
     out = group_lines([line("aaaa", 0, 0, 40, conf=1.0), line("b", 45, 0, 10, conf=0.5)])
     assert abs(out[0].confidence - 0.9) < 1e-9
+
+
+def test_joins_japanese_without_space():
+    out = group_lines([line("冒険を", 80, 100, 90), line("始める", 175, 100, 90)])
+    assert [ln.text for ln in out] == ["冒険を始める"]
+
+
+def test_keeps_space_between_japanese_and_latin():
+    out = group_lines([line("レベル", 80, 100, 90), line("MAX", 175, 100, 60)])
+    assert [ln.text for ln in out] == ["レベル MAX"]

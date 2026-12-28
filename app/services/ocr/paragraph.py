@@ -9,6 +9,7 @@ OCR 은 줄 단위로 블록을 만들어(OCR-03, grouping.py) 두 줄짜리 자
 OCR 엔진과 상관없이 쓰도록 엔진 밖(frame.py)에서 적용한다.
 """
 
+from app.services.language import detect_language
 from app.services.ocr.base import OcrLine
 from app.services.ocr.geometry import normalize_angle
 from app.services.ocr.grouping import merge_group
@@ -29,6 +30,24 @@ _LEADING = "\"'“‘(«-–— "
 _CONTINUING_END = ",;-–—"
 
 
+# 일본어는 대소문자가 없어 문장 부호와 조사로 이어지는지 본다
+_JA_SENTENCE_END = "。！？!?…」』"
+_JA_PARTICLES = "はがをにでとのもへやて"
+# 이보다 짧은 줄은 메뉴 단어("もちもの" / "そうび")일 수 있어 조사만으로 잇지 않는다
+_JA_MIN_CHARS = 6
+
+
+def _continues_japanese(upper: str, lower: str) -> bool:
+    """쉼표나 조사로 끝난 줄, 또는 아랫줄에서 문장 부호로 끝나는 줄만 잇는다."""
+    if upper[-1] in "、,":
+        return True
+    if upper[-1] in _JA_SENTENCE_END or len(upper) < _JA_MIN_CHARS:
+        return False
+    return upper[-1].isalpha() and (
+        upper[-1] in _JA_PARTICLES or lower.rstrip()[-1:] in tuple(_JA_SENTENCE_END)
+    )
+
+
 def _continues_text(upper: str, lower: str) -> bool:
     """문장이 다음 줄로 이어지는가.
 
@@ -37,8 +56,13 @@ def _continues_text(upper: str, lower: str) -> bool:
     - 그리고 아랫줄이 소문자로 시작하거나 윗줄이 쉼표로 끝난다.
       메뉴("New Game" / "Continue")나 각각 끝난 두 문장("...last night." / "We need...")은
       아랫줄이 대문자로 시작해 합치지 않는다.
+    - 일본어는 _continues_japanese 로 따로 본다.
     """
     upper = upper.rstrip()
+    if upper and "ja" in (detect_language(upper), detect_language(lower)):
+        # 한자만 있는 줄은 zh 로 나오므로 한쪽만 일본어여도 된다
+        if {detect_language(upper), detect_language(lower)} <= {"ja", "zh"}:
+            return _continues_japanese(upper, lower)
     if not upper or not (upper[-1].isalpha() or upper[-1] in _CONTINUING_END):
         return False
     first = lower.lstrip(_LEADING)[:1]
