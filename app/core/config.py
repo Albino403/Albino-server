@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     # 다음 번역이 새 연결(약 1.1초)로 위 제한 시간을 넘긴다. 서버가 켜져 있는 동안 항상
     # 이 주기로 사용량 조회(글자 수 안 씀)를 보내 연결을 살려 둔다 (#123)
     translator_keepalive_seconds: float = 15.0
+    # 요청 들어오는지 서버 로그로 보기 (#127). 이 주기(초)마다 어느 기기에서 몇 건 왔는지 요약하고,
+    # 요청이 끊기거나 다시 오면 한 번씩 알린다. 아무도 안 쓰는 동안은 찍지 않는다. 0 이면 끔
+    activity_log_seconds: float = 10.0
 
     # 범위 밖 선택 기능 (AGENTS.md "범위", #66). 기본은 꺼짐, 필요할 때만 켠다.
     # 음성 자막 WS /audio-stream (#15). false 면 음성 인식 엔진(Whisper)을 만들지 않는다

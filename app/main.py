@@ -15,6 +15,7 @@ from app.api.openapi_docs import DESCRIPTION, TAGS
 from app.api.v1.router import api_router
 from app.core.config import APP_CLIENT_TIMEOUT_SECONDS, Settings, get_settings
 from app.core.errors import error_body, register_exception_handlers
+from app.services.activity import ActivityReporter, RequestActivity, report_activity
 from app.services.cache import TranslationCache
 from app.services.metrics import UNMATCHED_ROUTE, Metrics
 from app.services.ocr import create_ocr_engine
@@ -94,12 +95,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     keepalive = asyncio.create_task(
         keep_translator_alive(app.state.translator, settings.translator_keepalive_seconds)
     )
+    # 요청이 들어오는지 로그로 (#127)
+    activity = asyncio.create_task(
+        report_activity(ActivityReporter(app.state.activity, settings.activity_log_seconds))
+    )
     try:
         yield
     finally:
-        keepalive.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await keepalive
+        for task in (keepalive, activity):
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+
+def full_path(request: Request, template: str) -> str:
+    """/api/v1 아래 경로 템플릿은 앞부분(/api/v1)이 빠져 있어 실제 주소처럼 붙인다 (#127)."""
+    prefix = get_settings().api_prefix
+    if request.url.path.startswith(prefix + "/") and not template.startswith(prefix):
+        return prefix + template
+    return template
 
 
 def keep_uploads_in_memory(max_bytes: int) -> None:
@@ -127,6 +141,7 @@ def create_app() -> FastAPI:
     )
     # 요청 기록은 lifespan 전에도 쓰일 수 있어 앱을 만들 때 둔다 (#79)
     app.state.metrics = Metrics()
+    app.state.activity = RequestActivity()
     register_exception_handlers(app)
     body_limit = settings.max_image_bytes + 1024 * 1024
 
@@ -162,6 +177,11 @@ def create_app() -> FastAPI:
             app.state.metrics.observe_request(
                 request.method, path, status, time.perf_counter() - start
             )
+            # 요청 활동 로그 (#127). Prometheus 수집(/metrics)은 앱 요청이 아니라 뺀다.
+            # 경로는 템플릿이라 세션 ID·읽기 토큰이 남지 않는다
+            if path != "/metrics":
+                host = request.client.host if request.client else "unknown"
+                app.state.activity.record(host, request.method, full_path(request, path), status)
 
     app.include_router(api_router, prefix=settings.api_prefix)
     # 자막·낭독 화면은 사람이 주소창에 치는 주소라 /api/v1 밖에 둔다
