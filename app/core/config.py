@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     ocr_engine: str = "paddleocr"
     ocr_det_model: str = "PP-OCRv6_small_det"
     ocr_rec_model: str = "PP-OCRv6_small_rec"
+    # 한국어 인식 모델 (#139). 번역 언어가 한국어가 아닐 때(일본어) 이 모델로 읽는다.
+    # 기본 모델은 한글을 못 읽고, 이 모델은 한글·영어는 읽지만 일본어는 못 읽는다.
+    # 서버 시작 때 함께 로드한다 (메모리 더 씀). 비우면 끈다 (학교 서버처럼 메모리가 작을 때)
+    ocr_korean_rec_model: str = "korean_PP-OCRv5_mobile_rec"
     # 긴 변을 이 값(px)으로 축소해서 인식한다. 0 이면 원본 크기. 좌표는 항상 원본 기준으로 반환.
     # 1280: 실제 스크린샷에서 게임 메뉴 글자 96% (640 은 45%), 프레임당 약 0.7초
     # (docs/ocr-poc.md, #7). 640 은 2배 이상 빠르지만 1080p 화면의 작은 UI 글자를 놓친다.
@@ -116,7 +120,7 @@ class Settings(BaseSettings):
     # 원본 언어: DeepL 이 번역하는 원본 언어 (#131). 화면 번역에서 실제로 나오는 건
     # OCR 모델이 읽는 언어(영어·일본어·중국어·라틴 문자 언어)뿐이다
     supported_source_languages: tuple[str, ...] = (
-        "en", "ja", "zh", "fr", "de", "es", "it", "pt", "nl", "pl", "sv", "da", "nb", "fi",
+        "en", "ja", "zh", "ko", "fr", "de", "es", "it", "pt", "nl", "pl", "sv", "da", "nb", "fi",
         "cs", "sk", "sl", "hu", "ro", "bg", "et", "lv", "lt", "tr", "id", "el", "ru", "uk",
         "ar",
     )  # fmt: skip

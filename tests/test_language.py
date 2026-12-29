@@ -313,7 +313,7 @@ def test_auto_into_japanese_keeps_japanese_lines(client, png_bytes):
     blocks = {b["text"]: (b["translatedText"], b["error"]) for b in res.json()["blocks"]}
     assert blocks["Start"] == ("KO:Start", None)
     assert blocks["はじめる"] == (None, None)  # 이미 번역 언어 → 원문 유지
-    assert blocks["설정"] == (None, "UNSUPPORTED_LANGUAGE")  # OCR 모델이 한글을 못 읽는다
+    assert blocks["설정"] == ("KO:설정", None)  # 한국어 → 일본어 (#139)
 
 
 def test_same_source_and_target_is_rejected(client):
