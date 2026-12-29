@@ -239,3 +239,16 @@ def test_merges_japanese_sentence_without_space(upper, lower):
 )
 def test_keeps_separate_japanese_lines(upper, lower):
     assert texts([line(upper, 300, 800, 400), line(lower, 300, 846, 400)]) == [upper, lower]
+
+
+def test_merges_when_long_line_box_is_slightly_tilted():
+    # 실제 OCR 결과: 아랫줄이 0.9도 기운 것으로 나와 상자가 1.4배 높다
+    upper = line("昨日の夜、森の中で", 294, 876, 351, h=46)
+    lower = line("不思議な光を見たのじゃ。", 288, 915, 453, h=66, angle=0.9)
+    assert texts([upper, lower]) == ["昨日の夜、森の中で不思議な光を見たのじゃ。"]
+
+
+def test_keeps_larger_text_separate_even_if_tilted():
+    upper = line("昨日の夜、森の中で", 294, 876, 351, h=46)
+    lower = line("不思議な光を見たのじゃ。", 288, 915, 453, h=76, angle=0.9)
+    assert len(texts([upper, lower])) == 2

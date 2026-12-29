@@ -9,6 +9,8 @@ OCR 은 줄 단위로 블록을 만들어(OCR-03, grouping.py) 두 줄짜리 자
 OCR 엔진과 상관없이 쓰도록 엔진 밖(frame.py)에서 적용한다.
 """
 
+import math
+
 from app.services.language import detect_language
 from app.services.ocr.base import OcrLine
 from app.services.ocr.geometry import normalize_angle
@@ -69,6 +71,17 @@ def _continues_text(upper: str, lower: str) -> bool:
     return first.islower() or upper.endswith(",")
 
 
+def _text_height(line: OcrLine) -> float:
+    """기울기만큼 커진 부분을 뺀 글자 높이.
+
+    OCR 은 똑바른 줄도 1도쯤 기운 상자로 줄 때가 있다. 긴 줄은 그만큼 bbox 가 높아져
+    같은 크기의 글자도 다른 크기로 보인다.
+    """
+    _, _, w, h = line.bbox
+    angle = math.radians(abs(normalize_angle(line.angle)))
+    return (h * math.cos(angle) - w * math.sin(angle)) / math.cos(2 * angle)
+
+
 def continues(upper: OcrLine, lower: OcrLine) -> bool:
     """lower 가 upper 바로 아래에서 이어지는 같은 문장의 다음 줄인가."""
     if (
@@ -78,9 +91,10 @@ def continues(upper: OcrLine, lower: OcrLine) -> bool:
         return False
     ux, uy, uw, uh = upper.bbox
     lx, ly, lw, lh = lower.bbox
-    small, big = min(uh, lh), max(uh, lh)
-    if small <= 0 or big / small > MAX_HEIGHT_RATIO:
+    heights = _text_height(upper), _text_height(lower)
+    if min(heights) <= 0 or max(heights) / min(heights) > MAX_HEIGHT_RATIO:
         return False
+    small, big = min(uh, lh), max(uh, lh)
     gap = ly - (uy + uh)
     if not -0.3 * small <= gap <= MAX_LINE_GAP_RATIO * big:
         return False

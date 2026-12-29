@@ -101,7 +101,7 @@ def test_stop_deletes_session(client):
     ("start", "code"),
     [
         ({"type": "start"}, "INVALID_REQUEST"),
-        ({"type": "start", "targetLanguage": "ja"}, "UNSUPPORTED_LANGUAGE"),
+        ({"type": "start", "targetLanguage": "xx"}, "UNSUPPORTED_LANGUAGE"),
         ({"type": "start", "targetLanguage": "ko", "mode": "poem"}, "INVALID_REQUEST"),
         ({"type": "start", "targetLanguage": "ko", "minConfidence": 2}, "INVALID_REQUEST"),
     ],

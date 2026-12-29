@@ -120,7 +120,7 @@ class Settings(BaseSettings):
         "cs", "sk", "sl", "hu", "ro", "bg", "et", "lv", "lt", "tr", "id", "el", "ru", "uk",
         "ar",
     )  # fmt: skip
-    supported_target_languages: tuple[str, ...] = ("ko",)
+    supported_target_languages: tuple[str, ...] = ("ko", "ja")
 
 
 @lru_cache
