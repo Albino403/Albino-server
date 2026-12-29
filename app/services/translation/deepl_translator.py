@@ -14,7 +14,7 @@ from app.services.translation.base import AUTO, TranslationContentError
 
 # 우리 언어 코드 → DeepL 언어 코드
 _SOURCE = {"en": "EN", "ja": "JA"}
-_TARGET = {"ko": "KO"}
+_TARGET = {"ko": "KO", "ja": "JA"}
 
 # DeepL 은 번역 스타일 옵션이 한국어에 거의 없어, 분야 설명을 context 로 넘긴다 (TRN-06).
 # context 는 번역되지 않고 과금되지 않는다.

@@ -283,3 +283,22 @@ def test_auto_mixed_screen_groups_by_language(client):
 def test_explicit_french_source(client):
     translate_items(client, ["Paramètres"], source="fr")
     assert client.app.state.translator.calls == [(["Paramètres"], "fr")]
+
+
+def test_auto_to_japanese_keeps_japanese(client):
+    """목표가 일본어면 영어만 번역하고 이미 일본어인 문장은 그대로 둔다."""
+    res = client.post(
+        "/api/v1/translations",
+        json={
+            "requestId": "r1",
+            "sourceLanguage": "auto",
+            "targetLanguage": "ja",
+            "items": [{"id": "1", "text": "Start"}, {"id": "2", "text": "はじめる"}],
+        },
+    )
+    assert res.status_code == 200
+    assert client.app.state.translator.calls == [(["Start"], "en")]
+    assert [(i["translatedText"], i["error"]) for i in res.json()["items"]] == [
+        ("KO:Start", None),
+        (None, None),
+    ]

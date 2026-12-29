@@ -57,6 +57,12 @@ def test_deepl_error_becomes_503():
     assert (exc.value.status_code, exc.value.code) == (503, "PROVIDER_UNAVAILABLE")
 
 
+def test_deepl_translates_to_japanese():
+    fake = FakeDeepL()
+    run(DeepLTranslator("key", client=fake).translate(["Start"], "en", "ja", "general"))
+    assert fake.calls == [(["Start"], "EN", "JA")]
+
+
 @pytest.mark.parametrize(("source", "sent"), [("ja", "JA"), ("zh", "ZH"), ("fr", "FR")])
 def test_deepl_maps_source_language(source, sent):
     fake = FakeDeepL()
