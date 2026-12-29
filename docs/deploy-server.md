@@ -45,6 +45,7 @@ nano .env
 | `TRANSLATOR_PROVIDER` | `deepl` | 키가 없으면 `mock` |
 | `DEEPL_API_KEY` | 담당자가 직접 입력 | 무료 키는 끝이 `:fx` |
 | `OCR_ENABLE_MKLDNN` | `false` (기본값) | x86 CPU 에서 켜면 추론이 실패할 수 있다 (#71) |
+| `OCR_KOREAN_REC_MODEL` | `korean_PP-OCRv5_mobile_rec` (기본값) | 번역 언어가 일본어일 때 한글을 읽는 모델 (#139). 메모리가 모자라면 비워서 끈다 (Mac 에서 약 10MB 더 씀) |
 | `OCR_MAX_SIDE` | `1280` (기본값) | 2 vCPU 에서 3초를 넘으면 `640` 으로 줄인다 (작은 메뉴 글자는 놓침, #7, #110) |
 | `OCR_REC_BATCH_SIZE` | `1` (기본값) | x86 에서는 아직 재지 않았다. `ocr_load_check.py --compare-batch` 로 6 과 비교해 빠른 쪽을 둔다 (#106) |
 | `OVERLAY_ALLOW_REMOTE` | `false` (기본값) | 자막 주소를 외부에 열지 않는다 |
