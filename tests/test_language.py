@@ -283,3 +283,48 @@ def test_auto_mixed_screen_groups_by_language(client):
 def test_explicit_french_source(client):
     translate_items(client, ["Paramètres"], source="fr")
     assert client.app.state.translator.calls == [(["Paramètres"], "fr")]
+
+
+# --- 번역 언어 일본어 (#137) ---
+
+
+def test_translate_english_into_japanese(client):
+    res = client.post(
+        "/api/v1/translations",
+        json={
+            "requestId": "r1",
+            "sourceLanguage": "en",
+            "targetLanguage": "ja",
+            "items": [{"id": "1", "text": "New Game"}],
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["items"][0]["translatedText"] == "KO:New Game"  # 가짜 번역기 표시
+    assert client.app.state.translator.calls == [(["New Game"], "en")]
+
+
+def test_auto_into_japanese_keeps_japanese_lines(client, png_bytes):
+    res = client.post(
+        "/api/v1/screen-translations",
+        files={"image": ("f.png", png_bytes, "image/png")},
+        data={"frameId": "f1", "targetLanguage": "ja", "sourceLanguage": "auto"},
+    )
+    assert res.status_code == 200
+    blocks = {b["text"]: (b["translatedText"], b["error"]) for b in res.json()["blocks"]}
+    assert blocks["Start"] == ("KO:Start", None)
+    assert blocks["はじめる"] == (None, None)  # 이미 번역 언어 → 원문 유지
+    assert blocks["설정"] == (None, "UNSUPPORTED_LANGUAGE")  # OCR 모델이 한글을 못 읽는다
+
+
+def test_same_source_and_target_is_rejected(client):
+    res = client.post(
+        "/api/v1/translations",
+        json={
+            "requestId": "r1",
+            "sourceLanguage": "ja",
+            "targetLanguage": "ja",
+            "items": [{"id": "1", "text": "はじめる"}],
+        },
+    )
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "UNSUPPORTED_LANGUAGE"

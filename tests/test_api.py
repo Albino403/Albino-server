@@ -78,7 +78,7 @@ def test_translations_unsupported_language(client):
         json={
             "requestId": "r-1",
             "sourceLanguage": "en",
-            "targetLanguage": "ja",
+            "targetLanguage": "fr",
             "items": [{"id": "b1", "text": "hi"}],
         },
     )

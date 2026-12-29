@@ -258,6 +258,9 @@ def validate_languages(settings: Settings, source: str, target: str) -> None:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported source language: {source}")
     if target not in settings.supported_target_languages:
         raise AppError(400, "UNSUPPORTED_LANGUAGE", f"unsupported target language: {target}")
+    if source == target:
+        # 같은 언어로 번역할 수 없다 (DeepL 도 거절한다). auto 면 같은 언어 문장은 원문 유지
+        raise AppError(400, "UNSUPPORTED_LANGUAGE", f"source and target are both {target}")
 
 
 async def translate_with_cache(
