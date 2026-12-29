@@ -32,6 +32,19 @@ class ScreenServices:
     subtitles: SubtitleHub | None = None  # 자막 웹 주소로 보낼 곳 (#51)
     metrics: Metrics | None = None  # 처리 시간·결과 기록 (#79)
     ocr_gate: OcrGate | None = None  # OCR 은 한 번에 하나만 (#106)
+    korean_engine: OcrEngine | None = None  # 한글을 읽는 엔진 (#139)
+
+    def ocr_for(self, target_language: str, session_id: str | None) -> tuple[OcrEngine, str | None]:
+        """번역 언어에 맞는 OCR 엔진과 OCR 세션 키 (#139).
+
+        번역 언어가 한국어가 아니면(일본어) 한국어 화면을 읽어야 하므로 한국어 인식 엔진을 쓴다.
+        기본 엔진은 한글을 못 읽고, 한국어 엔진은 일본어를 못 읽는다.
+        엔진마다 읽는 글자가 달라, 같은 세션에서 번역 언어를 바꾸면 직전 화면 결과를 섞지 않게
+        OCR 세션 키를 나눈다.
+        """
+        if target_language == "ko" or self.korean_engine is None:
+            return self.engine, session_id
+        return self.korean_engine, f"{session_id}#ko-ocr" if session_id else None
 
 
 async def translate_screen(
@@ -47,8 +60,9 @@ async def translate_screen(
 ) -> ScreenTranslationResponse:
     """data 는 형식·크기 검사를 마친 이미지 바이트. 언어 검사도 호출하는 쪽에서 한다."""
     start = time.perf_counter()
+    engine, ocr_session = svc.ocr_for(target_language, session_id)
     frame = await recognize_frame(
-        svc.settings, svc.engine, svc.sessions, data, session_id, min_confidence, svc.ocr_gate
+        svc.settings, engine, svc.sessions, data, ocr_session, min_confidence, svc.ocr_gate
     )
     # 같은 프레임(skipped)이어도 직전 문장을 돌려줘 응답 하나로 오버레이를 다시 그릴 수 있게 한다.
     # 번역은 캐시에서 나오므로 외부 호출은 없다.

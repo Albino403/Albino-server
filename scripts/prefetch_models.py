@@ -3,7 +3,7 @@
     uv sync --group ocr --group stt
     uv run python scripts/prefetch_models.py
 
-.env 의 OCR_DET_MODEL·OCR_REC_MODEL·STT_MODEL 대로 받는다.
+.env 의 OCR_DET_MODEL·OCR_REC_MODEL·OCR_KOREAN_REC_MODEL·STT_MODEL 대로 받는다.
 받은 뒤에는 scripts/serve.py --offline 으로 인터넷 없이 띄울 수 있다.
 번역(DeepL·OpenAI)은 클라우드 API 라 인터넷이 있어야 한다.
 """
@@ -35,16 +35,21 @@ def prefetch_ocr(settings: Settings) -> bool:
         print("  ❌ OCR: paddleocr 미설치 → uv sync --group ocr --group stt")
         return False
     start = time.perf_counter()
-    # 글자 방향 판별 모델(#17)은 엔진 기본값으로 함께 받는다
-    engine = PaddleOcrEngine(
-        det_model=settings.ocr_det_model,
-        rec_model=settings.ocr_rec_model,
-        enable_mkldnn=settings.ocr_enable_mkldnn,
-    )
-    engine.recognize(Image.new("RGB", (320, 120), "white"))  # 한 번 돌려 모두 받았는지 확인
+    # 번역 언어가 일본어일 때 쓰는 한국어 인식 모델도 받는다 (#139). 비워 두면 건너뜀
+    rec_models = [settings.ocr_rec_model]
+    if settings.ocr_korean_rec_model:
+        rec_models.append(settings.ocr_korean_rec_model)
+    for rec_model in rec_models:
+        # 글자 방향 판별 모델(#17)은 엔진 기본값으로 함께 받는다
+        engine = PaddleOcrEngine(
+            det_model=settings.ocr_det_model,
+            rec_model=rec_model,
+            enable_mkldnn=settings.ocr_enable_mkldnn,
+        )
+        engine.recognize(Image.new("RGB", (320, 120), "white"))  # 한 번 돌려 모두 받았는지 확인
     cache = Path.home() / ".paddlex" / "official_models"
     print(
-        f"  ✅ OCR: {settings.ocr_det_model}, {settings.ocr_rec_model} "
+        f"  ✅ OCR: {settings.ocr_det_model}, {', '.join(rec_models)} "
         f"({time.perf_counter() - start:.1f}s, {cache} {folder_size_mb(cache):.0f}MB)"
     )
     return True

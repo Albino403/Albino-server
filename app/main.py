@@ -18,7 +18,7 @@ from app.core.errors import error_body, register_exception_handlers
 from app.services.activity import ActivityReporter, RequestActivity, report_activity
 from app.services.cache import TranslationCache
 from app.services.metrics import UNMATCHED_ROUTE, Metrics
-from app.services.ocr import create_ocr_engine
+from app.services.ocr import create_korean_ocr_engine, create_ocr_engine
 from app.services.ocr.gate import OcrGate
 from app.services.rate_limit import RateLimiter
 from app.services.session import SessionStore
@@ -74,6 +74,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.warning(warning)
     # PaddleOCR 모델 로드는 수 초 걸리므로 스레드에서 실행
     app.state.ocr_engine = await run_in_threadpool(create_ocr_engine, settings)
+    # 번역 언어가 일본어일 때 한글을 읽는 엔진 (#139). 끄거나 실패하면 None
+    app.state.korean_ocr_engine = await run_in_threadpool(create_korean_ocr_engine, settings)
     # OCR 은 한 번에 하나만 (#106). 테스트가 엔진을 바꿔 끼워도 차례 관리는 그대로다
     app.state.ocr_gate = OcrGate()
     app.state.translator = create_translator(settings)
@@ -85,9 +87,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.subtitle_hub = SubtitleHub(ttl_seconds=settings.session_ttl_seconds)
     logger.info(
-        "started (mock_mode=%s, ocr=%s, translator=%s, stt=%s)",
+        "started (mock_mode=%s, ocr=%s, korean_ocr=%s, translator=%s, stt=%s)",
         settings.mock_mode,
         app.state.ocr_engine.name,
+        "on" if app.state.korean_ocr_engine else "off",
         app.state.translator.provider,
         app.state.speech_recognizer.name,
     )

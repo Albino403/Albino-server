@@ -24,6 +24,11 @@ def get_ocr_engine(request: HTTPConnection) -> OcrEngine:
     return request.app.state.ocr_engine
 
 
+def get_korean_ocr_engine(request: HTTPConnection) -> OcrEngine | None:
+    """한국어를 읽는 OCR 엔진 (#139). 없으면 None (기본 엔진을 쓴다)."""
+    return getattr(request.app.state, "korean_ocr_engine", None)
+
+
 def get_ocr_gate(request: HTTPConnection) -> OcrGate:
     return request.app.state.ocr_gate
 
@@ -163,6 +168,7 @@ def require_metrics_access(request: Request, settings: SettingsDep) -> None:
 
 SessionDep = Annotated[SessionStore, Depends(get_session_store)]
 OcrDep = Annotated[OcrEngine, Depends(get_ocr_engine)]
+KoreanOcrDep = Annotated[OcrEngine | None, Depends(get_korean_ocr_engine)]
 OcrGateDep = Annotated[OcrGate, Depends(get_ocr_gate)]
 TranslatorDep = Annotated[Translator, Depends(get_translator)]
 CacheDep = Annotated[TranslationCache, Depends(get_translation_cache)]
